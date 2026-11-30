@@ -9,6 +9,7 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -63,10 +64,10 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         val request = chain.request()
         val session = prefsProvider?.invoke()?.sessionSnapshot()
         val server = session?.serverUrl?.toHttpUrlOrNull()
-        val attaches = request.header("Authorization") == null && session != null && server != null &&
+        if (session != null && server != null && request.header("Authorization") == null &&
             request.url.host == server.host && request.url.port == server.port &&
             request.url.encodedPath.startsWith(server.encodedPath.trimEnd('/') + "/api/mobile/")
-        if (attaches) {
+        ) {
             chain.proceed(request.newBuilder().header("Authorization", "Bearer ${session.token}").build())
         } else {
             chain.proceed(request)
