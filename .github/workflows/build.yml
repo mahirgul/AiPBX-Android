@@ -61,6 +61,12 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
 
+      - name: Upload Debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: aipbx-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+
       - name: Setup Release Keystore (if secrets provided)
         id: keystore
         env:
