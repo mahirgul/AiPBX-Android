@@ -3,6 +3,8 @@ package com.mhrgl.aipbx
 import com.mhrgl.aipbx.data.AuthSession
 import com.mhrgl.aipbx.data.SessionRefreshInterceptor
 import com.mhrgl.aipbx.data.SessionRefreshStore
+import com.mhrgl.aipbx.data.httpsEndpoint
+import com.mhrgl.aipbx.data.mobileBearerRequest
 import com.mhrgl.aipbx.model.LoginResponse
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -60,6 +62,19 @@ class SessionRefreshInterceptorTest {
     private fun success(token: String = "refreshed-token") = MockResponse().setBody(
         """{"success":true,"token":"$token"}"""
     )
+
+    @Test fun authenticatedRequestsRequireHttpsAndTheExplicitSessionToken() {
+        val endpoint = "https://pbx.example.test/install/api/mobile/features.php"
+        val request = mobileBearerRequest(endpoint, "fixture-token").get().build()
+        assertEquals(endpoint, request.url.toString())
+        assertEquals("Bearer fixture-token", request.header("Authorization"))
+        assertThrows(IllegalArgumentException::class.java) {
+            mobileBearerRequest(endpoint.replace("https:", "http:"), "fixture-token")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            mobileBearerRequest(endpoint, " ")
+        }
+    }
 
     @Test fun successfulRefreshRetriesWithTheNewToken() {
         server.enqueue(MockResponse().setResponseCode(401).setBody("expired"))
@@ -187,5 +202,20 @@ class SessionRefreshInterceptorTest {
         assertEquals("Bearer old-token", server.takeRequest().getHeader("Authorization"))
         assertEquals(0, other.requestCount)
         assertEquals("new-login", store.session!!.token)
+    }
+
+    @Test fun httpsEndpointAndNoRedirectClientRejectCleartextAnd302() {
+        val valid = httpsEndpoint("https://pbx.example.test/", "/api/mobile/ping.php")
+        assertEquals("https://pbx.example.test/api/mobile/ping.php", valid.toString())
+        assertThrows(IllegalArgumentException::class.java) {
+            httpsEndpoint("http://pbx.example.test", "/api/mobile/ping.php")
+        }
+
+        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", other.url("/steal").toString()))
+        val noRedirectClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
+        noRedirectClient.newCall(request()).execute().use { response ->
+            assertEquals(302, response.code)
+        }
+        assertEquals(0, other.requestCount)
     }
 }

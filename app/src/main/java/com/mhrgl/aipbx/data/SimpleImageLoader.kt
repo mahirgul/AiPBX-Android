@@ -65,11 +65,15 @@ object SimpleImageLoader {
     private fun downloadBitmap(urlStr: String, authToken: String?, maxDim: Int): Bitmap? {
         return try {
             val url = URL(urlStr)
+            val hasToken = !authToken.isNullOrEmpty()
+            if (hasToken && !url.protocol.equals("https", ignoreCase = true)) {
+                return null
+            }
             val conn = url.openConnection() as HttpURLConnection
             conn.connectTimeout = 10000
             conn.readTimeout = 15000
-            conn.instanceFollowRedirects = true
-            if (!authToken.isNullOrEmpty()) {
+            conn.instanceFollowRedirects = !hasToken
+            if (hasToken) {
                 conn.setRequestProperty("Authorization", "Bearer $authToken")
             }
             conn.connect()
