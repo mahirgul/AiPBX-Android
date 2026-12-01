@@ -1,9 +1,9 @@
 {
   "_comment": "'What's new' text for Google Play (max 500 characters per language). Update it with every new versionName; upload_to_play_console.py uses it only when 'version' matches the app's versionName, otherwise a neutral text.",
-  "version": "1.82.0",
+  "version": "1.82.1",
   "notes": {
-    "en-US": "AiPBX v1.82.0: Calls hold up better when the network changes: the app refreshes its connection settings when you switch between Wi-Fi and mobile data. The company logo is sized correctly on the sign-in screen and in the header.",
-    "tr-TR": "AiPBX v1.82.0: Ağ değiştiğinde çağrılar daha sağlam: Wi-Fi ile mobil veri arasında geçerken uygulama bağlantı ayarlarını yeniler. Şirket logosu giriş ekranında ve üst çubukta doğru boyutta görünür."
+    "en-US": "Improved how the app sends and refreshes the session token after sign-in. Authenticated requests connect directly to your AiPBX server over HTTPS.",
+    "tr-TR": "Girişten sonra oturum anahtarının gönderilmesi ve yenilenmesi iyileştirildi. Kimlik doğrulamalı istekler AiPBX sunucunuza doğrudan HTTPS üzerinden bağlanıyor."
   },
   "fallback": {
     "en-US": "Bug fixes and improvements.",
