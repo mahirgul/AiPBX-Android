@@ -34,6 +34,13 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     private val jsonMediaType = "application/json; charset=utf-8".toMediaType()
 
     // Certificate validation is left to the PLATFORM — there is no bypass here.
+    private inline fun <reified T> safeFromJson(body: String): T? =
+        if (body.isBlank()) null else try {
+            gson.fromJson(body, T::class.java)
+        } catch (_: Exception) {
+            null
+        }
+
     private val rawClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
@@ -50,7 +57,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     // Mobile session requests go directly to the configured API. A redirect
     // can otherwise produce another request after OkHttp strips Authorization.
     private val sessionTransport by lazy {
-        rawClient.newBuilder().followRedirects(false).build()
+        mobileSessionTransport(rawClient)
     }
 
     private val refreshInterceptor by lazy {
@@ -82,8 +89,8 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
                 if (!response.isSuccessful) {
                     return@withContext Result.failure(Exception(L10n.str(R.string.api_no_response, response.code)))
                 }
-                val info = gson.fromJson(body, ServerInfo::class.java)
-                if (info.success) {
+                val info = safeFromJson<ServerInfo>(body)
+                if (info != null && info.success) {
                     Result.success(info)
                 } else {
                     Result.failure(Exception(L10n.str(R.string.api_invalid_response)))
@@ -99,7 +106,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         try {
             val endpoint = url.toHttpUrlOrNull() ?: return@withContext null
             if (!endpoint.isHttps) return@withContext null
-            rawClient.newCall(Request.Builder().url(endpoint).get().build()).execute().use { response ->
+            sessionTransport.newCall(Request.Builder().url(endpoint).get().build()).execute().use { response ->
                 val body = response.body ?: return@use null
                 if (!response.isSuccessful || body.contentLength() > maxBytes) return@use null
                 val bytes = body.byteStream().readNBytesCompat(maxBytes + 1)
@@ -140,7 +147,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 sessionTransport.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val result: LoginResponse? = gson.fromJson(body, LoginResponse::class.java)
+                    val result: LoginResponse? = safeFromJson<LoginResponse>(body)
                     if (response.isSuccessful && result != null && result.success) {
                         Result.success(result)
                     } else if (result?.otpRequired == true) {
@@ -172,7 +179,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 sessionTransport.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val result = gson.fromJson(body, LoginResponse::class.java)
+                    val result = safeFromJson<LoginResponse>(body)
                     if (response.isSuccessful && result != null && result.success) {
                         Result.success(result)
                     } else {
@@ -202,7 +209,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 sessionTransport.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val result = gson.fromJson(body, LoginResponse::class.java)
+                    val result = safeFromJson<LoginResponse>(body)
                     if (response.isSuccessful && result != null && result.success) {
                         Result.success(result)
                     } else {
@@ -220,11 +227,11 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     /** Messages of the user's own mailbox, newest first. */
     suspend fun getVoicemail(baseUrl: String, token: String): Result<VoicemailResponse> = withContext(Dispatchers.IO) {
         try {
-            val request = mobileBearerRequest("${baseUrl.trim().trimEnd('/')}/api/mobile/voicemail.php", token)
+            val request = mobileBearerRequest(httpsEndpoint(baseUrl, "/api/mobile/voicemail.php"), token)
                 .get()
                 .build()
             client.newCall(request).execute().use { response ->
-                val result = gson.fromJson(response.body?.string() ?: "", VoicemailResponse::class.java)
+                val result = safeFromJson<VoicemailResponse>(response.body?.string() ?: "")
                 if (response.isSuccessful && result != null && result.success) Result.success(result)
                 else Result.failure(Exception(result?.error ?: L10n.str(R.string.vm_load_failed)))
             }
@@ -238,11 +245,11 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         withContext(Dispatchers.IO) {
             try {
                 val body = JSONObject().put("action", action).put("id", id).toString()
-                val request = mobileBearerRequest("${baseUrl.trim().trimEnd('/')}/api/mobile/voicemail.php", token)
+                val request = mobileBearerRequest(httpsEndpoint(baseUrl, "/api/mobile/voicemail.php"), token)
                     .post(body.toRequestBody(jsonMediaType))
                     .build()
                 client.newCall(request).execute().use { response ->
-                    val result = gson.fromJson(response.body?.string() ?: "", VoicemailResponse::class.java)
+                    val result = safeFromJson<VoicemailResponse>(response.body?.string() ?: "")
                     if (response.isSuccessful && result != null && result.success) Result.success(result)
                     else Result.failure(Exception(result?.error ?: "HTTP ${response.code}"))
                 }
@@ -258,9 +265,12 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun downloadVoicemail(baseUrl: String, token: String, id: String, target: File): Result<File> =
         withContext(Dispatchers.IO) {
             try {
-                val url = "${baseUrl.trim().trimEnd('/')}/api/mobile/voicemail.php?action=play&id=" +
-                    java.net.URLEncoder.encode(id, "UTF-8")
-                val request = mobileBearerRequest(url, token).get().build()
+                val endpoint = httpsEndpoint(baseUrl, "/api/mobile/voicemail.php")
+                    .newBuilder()
+                    .addQueryParameter("action", "play")
+                    .addQueryParameter("id", id)
+                    .build()
+                val request = mobileBearerRequest(endpoint, token).get().build()
                 client.newCall(request).execute().use { response ->
                     val body = response.body
                     if (!response.isSuccessful || body == null) return@withContext Result.failure(Exception("HTTP ${response.code}"))
@@ -280,18 +290,20 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         limit: Int = 50
     ): Result<CallHistoryResponse> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().trimEnd('/')
-            var url = "$cleanUrl/api/mobile/call_history.php?filter=$filter&limit=$limit"
+            val endpointBuilder = httpsEndpoint(baseUrl, "/api/mobile/call_history.php")
+                .newBuilder()
+                .addQueryParameter("filter", filter)
+                .addQueryParameter("limit", limit.toString())
             if (!query.isNullOrBlank()) {
-                url += "&q=${java.net.URLEncoder.encode(query, "UTF-8")}"
+                endpointBuilder.addQueryParameter("q", query)
             }
-            val request = mobileBearerRequest(url, token)
+            val request = mobileBearerRequest(endpointBuilder.build(), token)
                 .get()
                 .build()
 
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: ""
-                val result = gson.fromJson(body, CallHistoryResponse::class.java)
+                val result = safeFromJson<CallHistoryResponse>(body)
                 if (response.isSuccessful && result != null && result.success) {
                     Result.success(result)
                 } else {
@@ -314,7 +326,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         callKeys: List<String>?
     ): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().trimEnd('/')
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/call_history.php")
             val payload = JSONObject().apply {
                 if (callKeys == null) {
                     put("action", "clear")
@@ -323,7 +335,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
                     put("call_keys", JSONArray(callKeys))
                 }
             }.toString()
-            val request = mobileBearerRequest("$cleanUrl/api/mobile/call_history.php", token)
+            val request = mobileBearerRequest(endpoint, token)
                 .post(payload.toRequestBody(jsonMediaType))
                 .build()
             client.newCall(request).execute().use { response ->
@@ -340,15 +352,14 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         token: String
     ): Result<ContactsResponse> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().trimEnd('/')
-            val endpoint = "$cleanUrl/api/mobile/contacts.php"
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/contacts.php")
             val request = mobileBearerRequest(endpoint, token)
                 .get()
                 .build()
 
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: ""
-                val result = gson.fromJson(body, ContactsResponse::class.java)
+                val result = safeFromJson<ContactsResponse>(body)
                 if (response.isSuccessful && result != null && result.success) {
                     Result.success(result)
                 } else {
@@ -365,15 +376,14 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         token: String
     ): Result<FeaturesResponse> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().trimEnd('/')
-            val endpoint = "$cleanUrl/api/mobile/features.php"
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/features.php")
             val request = mobileBearerRequest(endpoint, token)
                 .get()
                 .build()
 
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: ""
-                val result = gson.fromJson(body, FeaturesResponse::class.java)
+                val result = safeFromJson<FeaturesResponse>(body)
                 if (response.isSuccessful && result != null && result.success) {
                     Result.success(result)
                 } else {
@@ -396,8 +406,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         phoneMode: String = "both"
     ): Result<FeaturesResponse> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().trimEnd('/')
-            val endpoint = "$cleanUrl/api/mobile/features.php"
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/features.php")
 
             val jsonBody = JSONObject().apply {
                 put("dnd_enabled", dndEnabled)
@@ -414,7 +423,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: ""
-                val result = gson.fromJson(body, FeaturesResponse::class.java)
+                val result = safeFromJson<FeaturesResponse>(body)
                 if (response.isSuccessful && result != null && result.success) {
                     Result.success(result)
                 } else {
@@ -434,8 +443,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         deviceName: String? = null
     ): Result<FcmTokenResponse> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().trimEnd('/')
-            val endpoint = "$cleanUrl/api/mobile/fcm_token.php"
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/fcm_token.php")
 
             val jsonBody = JSONObject().apply {
                 put("fcm_token", fcmToken.trim())
@@ -451,7 +459,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
             client.newCall(request).execute().use { response ->
                 val body = response.body?.string() ?: ""
-                val result = gson.fromJson(body, FcmTokenResponse::class.java)
+                val result = safeFromJson<FcmTokenResponse>(body)
                 if (response.isSuccessful && result != null && result.success) {
                     Result.success(result)
                 } else {
@@ -470,8 +478,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         fcmToken: String? = null
     ): Result<Boolean> = withContext(Dispatchers.IO) {
         try {
-            val cleanUrl = baseUrl.trim().trimEnd('/')
-            val endpoint = "$cleanUrl/api/mobile/fcm_token.php"
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/fcm_token.php")
 
             val jsonBody = JSONObject().apply {
                 if (!deviceId.isNullOrEmpty()) put("device_id", deviceId)
@@ -497,8 +504,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun refreshToken(baseUrl: String, token: String): Result<LoginResponse> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/api/mobile/refresh.php"
+                val endpoint = httpsEndpoint(baseUrl, "/api/mobile/refresh.php")
 
                 val request = mobileBearerRequest(endpoint, token)
                     .get()
@@ -506,7 +512,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val result = gson.fromJson(body, LoginResponse::class.java)
+                    val result = safeFromJson<LoginResponse>(body)
                     if (response.isSuccessful && result != null && result.success) {
                         Result.success(result)
                     } else {
@@ -528,8 +534,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun getChatConversations(baseUrl: String, token: String): Result<List<ChatConversation>> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations")
 
                 val request = mobileBearerRequest(endpoint, token)
                     .get()
@@ -537,7 +542,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, ChatConversationsResponse::class.java)
+                    val res = safeFromJson<ChatConversationsResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(res.conversations ?: emptyList())
                     } else {
@@ -553,13 +558,13 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun sendChatText(baseUrl: String, token: String, convId: Int, text: String): Result<Long> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/messages")
                 val payload = JSONObject().apply {
                     put("conversation_id", convId)
                     put("msg_type", "text")
                     put("message", text)
                 }.toString()
-                val request = mobileBearerRequest("$cleanUrl/chat/api/messages", token)
+                val request = mobileBearerRequest(endpoint, token)
                     .post(payload.toRequestBody(jsonMediaType))
                     .build()
                 client.newCall(request).execute().use { response ->
@@ -580,12 +585,12 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun markChatRead(baseUrl: String, token: String, convId: Int, lastMessageId: Long): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/read")
                 val payload = JSONObject().apply {
                     put("conversation_id", convId)
                     put("last_message_id", lastMessageId)
                 }.toString()
-                val request = mobileBearerRequest("$cleanUrl/chat/api/read", token)
+                val request = mobileBearerRequest(endpoint, token)
                     .post(payload.toRequestBody(jsonMediaType))
                     .build()
                 client.newCall(request).execute().use { response ->
@@ -599,19 +604,21 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun getChatMessages(baseUrl: String, token: String, convId: Int, limit: Int = 50, beforeId: Long = 0): Result<List<ChatMessage>> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                var endpoint = "$cleanUrl/chat/api/messages?conversation_id=$convId&limit=$limit"
+                val endpointBuilder = httpsEndpoint(baseUrl, "/chat/api/messages")
+                    .newBuilder()
+                    .addQueryParameter("conversation_id", convId.toString())
+                    .addQueryParameter("limit", limit.toString())
                 if (beforeId > 0) {
-                    endpoint += "&before_id=$beforeId"
+                    endpointBuilder.addQueryParameter("before_id", beforeId.toString())
                 }
 
-                val request = mobileBearerRequest(endpoint, token)
+                val request = mobileBearerRequest(endpointBuilder.build(), token)
                     .get()
                     .build()
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, ChatMessagesResponse::class.java)
+                    val res = safeFromJson<ChatMessagesResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(res.messages ?: emptyList())
                     } else {
@@ -626,8 +633,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun createDirectChat(baseUrl: String, token: String, targetExt: String): Result<ChatConversation> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/direct"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/direct")
                 val jsonBody = JSONObject().put("target_extension", targetExt).toString()
 
                 val request = mobileBearerRequest(endpoint, token)
@@ -636,7 +642,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, DirectChatResponse::class.java)
+                    val res = safeFromJson<DirectChatResponse>(body)
                     if (response.isSuccessful && res != null && res.success && res.conversation != null) {
                         Result.success(res.conversation)
                     } else {
@@ -651,8 +657,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun uploadChatFile(baseUrl: String, token: String, file: File, mimeType: String): Result<ChatUploadResponse> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/upload"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/upload")
 
                 val mediaType = mimeType.toMediaTypeOrNull()
                 val requestBody = MultipartBody.Builder()
@@ -666,7 +671,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, ChatUploadResponse::class.java)
+                    val res = safeFromJson<ChatUploadResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(res)
                     } else {
@@ -688,8 +693,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     ): Result<ChatConversation> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group")
                 val jsonArr = JSONArray()
                 members.forEach { jsonArr.put(it) }
 
@@ -706,7 +710,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GroupChatResponse::class.java)
+                    val res = safeFromJson<GroupChatResponse>(body)
                     if (response.isSuccessful && res != null && res.success && res.conversation != null) {
                         Result.success(res.conversation)
                     } else {
@@ -721,8 +725,10 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun getGroupDetails(baseUrl: String, token: String, convId: Int): Result<ChatConversation> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group?conversation_id=$convId"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group")
+                    .newBuilder()
+                    .addQueryParameter("conversation_id", convId.toString())
+                    .build()
 
                 val request = mobileBearerRequest(endpoint, token)
                     .get()
@@ -730,7 +736,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GroupChatResponse::class.java)
+                    val res = safeFromJson<GroupChatResponse>(body)
                     if (response.isSuccessful && res != null && res.success && res.conversation != null) {
                         Result.success(res.conversation)
                     } else {
@@ -752,8 +758,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     ): Result<ChatConversation> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group/update"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group/update")
 
                 val jsonBody = JSONObject().apply {
                     put("conversation_id", convId)
@@ -768,7 +773,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GroupChatResponse::class.java)
+                    val res = safeFromJson<GroupChatResponse>(body)
                     if (response.isSuccessful && res != null && res.success && res.conversation != null) {
                         Result.success(res.conversation)
                     } else {
@@ -788,8 +793,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     ): Result<List<String>> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group/members/add"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group/members/add")
                 val jsonArr = JSONArray()
                 extensions.forEach { jsonArr.put(it) }
 
@@ -804,7 +808,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GroupMembersAddedResponse::class.java)
+                    val res = safeFromJson<GroupMembersAddedResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(res.added ?: emptyList())
                     } else {
@@ -819,8 +823,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun removeGroupMember(baseUrl: String, token: String, convId: Int, extension: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group/members/remove"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group/members/remove")
 
                 val jsonBody = JSONObject().apply {
                     put("conversation_id", convId)
@@ -833,7 +836,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GenericChatActionResponse::class.java)
+                    val res = safeFromJson<GenericChatActionResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(true)
                     } else {
@@ -848,8 +851,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun updateGroupMemberRole(baseUrl: String, token: String, convId: Int, extension: String, role: String): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group/members/role"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group/members/role")
 
                 val jsonBody = JSONObject().apply {
                     put("conversation_id", convId)
@@ -863,7 +865,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GenericChatActionResponse::class.java)
+                    val res = safeFromJson<GenericChatActionResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(true)
                     } else {
@@ -878,8 +880,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun leaveGroup(baseUrl: String, token: String, convId: Int): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group/leave"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group/leave")
 
                 val jsonBody = JSONObject().apply {
                     put("conversation_id", convId)
@@ -891,7 +892,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GenericChatActionResponse::class.java)
+                    val res = safeFromJson<GenericChatActionResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(true)
                     } else {
@@ -910,9 +911,9 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun deleteChatMessage(baseUrl: String, token: String, messageId: Long): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/messages/delete")
                 val jsonBody = JSONObject().apply { put("message_id", messageId) }.toString()
-                val request = mobileBearerRequest("$cleanUrl/chat/api/messages/delete", token)
+                val request = mobileBearerRequest(endpoint, token)
                     .post(jsonBody.toRequestBody(jsonMediaType))
                     .build()
 
@@ -931,8 +932,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     suspend fun deleteGroup(baseUrl: String, token: String, convId: Int): Result<Boolean> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/group/delete"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/group/delete")
 
                 val jsonBody = JSONObject().apply {
                     put("conversation_id", convId)
@@ -944,7 +944,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
 
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
-                    val res = gson.fromJson(body, GenericChatActionResponse::class.java)
+                    val res = safeFromJson<GenericChatActionResponse>(body)
                     if (response.isSuccessful && res != null && res.success) {
                         Result.success(true)
                     } else {
@@ -965,8 +965,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
     ): Result<ChatCallResponse> =
         withContext(Dispatchers.IO) {
             try {
-                val cleanUrl = baseUrl.trim().trimEnd('/')
-                val endpoint = "$cleanUrl/chat/api/conversations/call"
+                val endpoint = httpsEndpoint(baseUrl, "/chat/api/conversations/call")
                 val jsonBody = JSONObject().apply {
                     if (callId != null && callId > 0L) {
                         put("call_id", callId)
@@ -983,7 +982,7 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
                 client.newCall(request).execute().use { response ->
                     val body = response.body?.string() ?: ""
                     val res = try {
-                        if (body.isNotBlank()) gson.fromJson(body, ChatCallResponse::class.java) else null
+                        if (body.isNotBlank()) safeFromJson<ChatCallResponse>(body) else null
                     } catch (_: Exception) {
                         null
                     }
@@ -1001,18 +1000,27 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         }
 }
 
+internal fun mobileSessionTransport(baseClient: OkHttpClient): OkHttpClient =
+    baseClient.newBuilder().followRedirects(false).followSslRedirects(false).build()
+
 internal fun httpsEndpoint(baseUrl: String, path: String): HttpUrl {
-    val cleanUrl = baseUrl.trim().trimEnd('/')
-    val cleanPath = if (path.startsWith('/')) path else "/$path"
-    val endpoint = "$cleanUrl$cleanPath".toHttpUrlOrNull()
+    val rawBase = baseUrl.trim()
+    val base = rawBase.toHttpUrlOrNull()
         ?: throw IllegalArgumentException("HTTPS server URL is required")
-    require(endpoint.isHttps) { "HTTPS server URL is required" }
-    return endpoint
+    require(base.isHttps && base.host.isNotBlank()) { "HTTPS server URL is required" }
+    require(base.query == null && base.fragment == null) { "HTTPS server URL must not contain query or fragment" }
+    val basePath = base.encodedPath.trimEnd('/')
+    val cleanPath = if (path.startsWith('/')) path else "/$path"
+    return base.newBuilder()
+        .encodedPath((if (basePath.isEmpty()) "" else basePath) + cleanPath)
+        .build()
 }
 
-internal fun mobileBearerRequest(url: String, token: String): Request.Builder {
-    val endpoint = url.toHttpUrl()
-    require(endpoint.isHttps) { "Authenticated mobile API requests require HTTPS" }
+internal fun mobileBearerRequest(endpoint: HttpUrl, token: String): Request.Builder {
+    require(endpoint.isHttps && endpoint.host.isNotBlank()) { "Authenticated mobile API requests require HTTPS" }
     require(token.isNotBlank()) { "Missing mobile API session token" }
     return Request.Builder().url(endpoint).header("Authorization", "Bearer $token")
 }
+
+internal fun mobileBearerRequest(url: String, token: String): Request.Builder =
+    mobileBearerRequest(url.toHttpUrl(), token)

@@ -80,6 +80,8 @@ class ChatWebSocketManager private constructor() {
             .pingInterval(25, TimeUnit.SECONDS)
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(0, TimeUnit.MILLISECONDS) // infinite for WS
+            .followRedirects(false)
+            .followSslRedirects(false)
             .build()
     }
 
@@ -118,17 +120,22 @@ class ChatWebSocketManager private constructor() {
             return
         }
 
+        val fullWsUrl = try {
+            httpsEndpoint(baseUrl, "/chat/ws")
+                .newBuilder()
+                .addQueryParameter("token", token)
+                .addQueryParameter("active", if (appActive) "1" else "0")
+                .build()
+                .toString()
+                .replaceFirst("https://", "wss://")
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Refusing insecure or invalid Chat WS URL: ${e.message}")
+            return
+        }
+
         currentUrl = baseUrl
         currentToken = token
         isManuallyClosed = false
-
-        val wsProto = if (baseUrl.startsWith("https://", ignoreCase = true)) "wss://" else "ws://"
-        val cleanHost = baseUrl
-            .removePrefix("https://")
-            .removePrefix("http://")
-            .trimEnd('/')
-
-        val fullWsUrl = "$wsProto$cleanHost/chat/ws?token=$token&active=${if (appActive) 1 else 0}"
 
         // Never the token: these logs can be shared from the app's log viewer.
         Log.i(TAG, "Connecting to Chat WS: ${fullWsUrl.replace(Regex("token=[^&]*"), "token=REDACTED")}")

@@ -5,6 +5,7 @@ import com.mhrgl.aipbx.data.SessionRefreshInterceptor
 import com.mhrgl.aipbx.data.SessionRefreshStore
 import com.mhrgl.aipbx.data.httpsEndpoint
 import com.mhrgl.aipbx.data.mobileBearerRequest
+import com.mhrgl.aipbx.data.mobileSessionTransport
 import com.mhrgl.aipbx.model.LoginResponse
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -210,11 +211,26 @@ class SessionRefreshInterceptorTest {
         assertThrows(IllegalArgumentException::class.java) {
             httpsEndpoint("http://pbx.example.test", "/api/mobile/ping.php")
         }
+        assertThrows(IllegalArgumentException::class.java) {
+            httpsEndpoint("https://", "/api/mobile/ping.php")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            httpsEndpoint("https://pbx.example.test?x=1", "/api/mobile/ping.php")
+        }
+        assertEquals(
+            "https://pbx.example.test/api/mobile/ping.php",
+            httpsEndpoint("HTTPS://pbx.example.test/", "/api/mobile/ping.php").toString()
+        )
 
-        server.enqueue(MockResponse().setResponseCode(302).addHeader("Location", other.url("/steal").toString()))
-        val noRedirectClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).build()
-        noRedirectClient.newCall(request()).execute().use { response ->
-            assertEquals(302, response.code)
+        val noRedirectClient = mobileSessionTransport(OkHttpClient())
+        assertFalse(noRedirectClient.followRedirects)
+        assertFalse(noRedirectClient.followSslRedirects)
+        for (code in listOf(301, 302, 303, 307, 308)) {
+            server.enqueue(MockResponse().setResponseCode(code).addHeader("Location", other.url("/redirected").toString()))
+            noRedirectClient.newCall(request()).execute().use { response ->
+                assertEquals(code, response.code)
+            }
+            assertEquals("Bearer old-token", server.takeRequest().getHeader("Authorization"))
         }
         assertEquals(0, other.requestCount)
     }
