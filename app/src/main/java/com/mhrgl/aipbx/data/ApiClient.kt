@@ -395,6 +395,60 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
         }
     }
 
+    suspend fun getAgentStatus(
+        baseUrl: String,
+        token: String
+    ): Result<AgentStatusResponse> = withContext(Dispatchers.IO) {
+        try {
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/agent.php")
+            val request = mobileBearerRequest(endpoint, token).get().build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val result = safeFromJson<AgentStatusResponse>(body)
+                if (response.isSuccessful && result != null && result.success) {
+                    Result.success(result)
+                } else {
+                    Result.failure(Exception(result?.error ?: L10n.str(R.string.api_features_failed, response.code)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun postAgentAction(
+        baseUrl: String,
+        token: String,
+        action: String,
+        reason: String? = null,
+        queueName: String? = null,
+        login: Boolean? = null
+    ): Result<AgentStatusResponse> = withContext(Dispatchers.IO) {
+        try {
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/agent.php")
+            val jsonBody = JSONObject().apply {
+                put("action", action)
+                if (!reason.isNullOrBlank()) put("reason", reason)
+                if (!queueName.isNullOrBlank()) put("queue_name", queueName)
+                if (login != null) put("login", login)
+            }.toString()
+            val request = mobileBearerRequest(endpoint, token)
+                .post(jsonBody.toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val result = safeFromJson<AgentStatusResponse>(body)
+                if (response.isSuccessful && result != null && result.success) {
+                    Result.success(result)
+                } else {
+                    Result.failure(Exception(result?.error ?: L10n.str(R.string.api_settings_failed, response.code)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     suspend fun updateFeatures(
         baseUrl: String,
         token: String,

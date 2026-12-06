@@ -181,6 +181,33 @@ data class VideoSettings(
     @SerializedName("fps") val fps: Int? = 24
 )
 
+data class AgentQueueItem(
+    @SerializedName("id") val id: Int = 0,
+    @SerializedName("queue_name") val queueName: String,
+    @SerializedName("title") val title: String,
+    @SerializedName("assigned") val assigned: Boolean = false,
+    @SerializedName("is_static") val isStatic: Boolean = false,
+    @SerializedName("in_queue") val inQueue: Boolean = false,
+    @SerializedName("is_paused") val isPaused: Boolean = false,
+    @SerializedName("device_offline") val deviceOffline: Boolean = false,
+    @SerializedName("waiting_count") val waitingCount: Int = 0
+)
+
+data class AgentStatusResponse(
+    @SerializedName("success") val success: Boolean,
+    @SerializedName("can_operate") val canOperate: Boolean = false,
+    @SerializedName("agent_extension") val agentExtension: String = "",
+    @SerializedName("is_logged_in") val isLoggedIn: Boolean = false,
+    @SerializedName("is_paused") val isPaused: Boolean = false,
+    @SerializedName("pause_reason") val pauseReason: String? = null,
+    @SerializedName("pause_duration") val pauseDuration: Int = 0,
+    @SerializedName("queues") val queues: List<AgentQueueItem> = emptyList(),
+    @SerializedName("reasons") val reasons: List<String> = emptyList(),
+    @SerializedName("reason_icons") val reasonIcons: Map<String, String> = emptyMap(),
+    @SerializedName("message") val message: String? = null,
+    @SerializedName("error") val error: String? = null
+)
+
 data class FcmTokenResponse(
     @SerializedName("success") val success: Boolean,
     @SerializedName("message") val message: String?,

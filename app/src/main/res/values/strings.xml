@@ -436,4 +436,16 @@
     <string name="chat_call_ended_summary">Call ended · %1$s · %2$d participants</string>
     <string name="chat_call_ended">Call ended</string>
     <string name="chat_call_failed">Could not start or join call: %1$s</string>
+    <string name="agent_title">Call Center Agent</string>
+    <string name="agent_status_ready">Ready</string>
+    <string name="agent_status_paused">Paused (%1$s)</string>
+    <string name="agent_status_offline">Logged out of queues</string>
+    <string name="agent_login">Login Queues</string>
+    <string name="agent_logout">Logout Queues</string>
+    <string name="agent_pause">Take Break</string>
+    <string name="agent_resume">Resume</string>
+    <string name="agent_pick_reason">Select Break Reason</string>
+    <string name="agent_static_badge">Static</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_no_queues">No call center queues assigned to this extension.</string>
 </resources>

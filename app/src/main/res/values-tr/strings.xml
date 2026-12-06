@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Arama bitti · %1$s · %2$d katılımcı</string>
     <string name="chat_call_ended">Arama bitti</string>
     <string name="chat_call_failed">Arama başlatılamadı veya katılınamadı: %1$s</string>
+    <string name="agent_title">Çağrı Merkezi Temsilcisi</string>
+    <string name="agent_status_ready">Müsait (Hazır)</string>
+    <string name="agent_status_paused">Molada (%1$s)</string>
+    <string name="agent_status_offline">Kuyruklardan çıkış yapıldı</string>
+    <string name="agent_login">Kuyruğa Gir</string>
+    <string name="agent_logout">Kuyruktan Çık</string>
+    <string name="agent_pause">Mola Al</string>
+    <string name="agent_resume">Molayı Bitir</string>
+    <string name="agent_pick_reason">Mola Nedeni Seçin</string>
+    <string name="agent_static_badge">Sabit</string>
+    <string name="agent_tab_title">Temsilci</string>
+    <string name="agent_no_queues">Bu dahiliye atanmış çağrı merkezi kuyruğu yok.</string>
 </resources>

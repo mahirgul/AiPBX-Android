@@ -326,11 +326,16 @@ class ChatMessageAdapter(
                         if (!file.exists() || file.length() == 0L) {
                             val tempFile = File(dir, "${safeName}_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}.part")
                             try {
-                                val conn = (URL(fileUrl).openConnection() as HttpURLConnection).apply {
+                                val parsedUrl = URL(fileUrl)
+                                val hasToken = !token.isNullOrEmpty()
+                                if (hasToken && !parsedUrl.protocol.equals("https", ignoreCase = true)) {
+                                    throw IllegalStateException("Refusing to send auth token over non-HTTPS URL")
+                                }
+                                val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
                                     connectTimeout = 15000
                                     readTimeout = 30000
-                                    instanceFollowRedirects = true
-                                    if (!token.isNullOrEmpty()) {
+                                    instanceFollowRedirects = !hasToken
+                                    if (hasToken) {
                                         setRequestProperty("Authorization", "Bearer $token")
                                     }
                                 }
