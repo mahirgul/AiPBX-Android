@@ -2549,7 +2549,7 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
                 .onFailure { err ->
                     android.widget.Toast.makeText(
                         this@DialerActivity,
-                        err.message ?: getString(R.string.api_settings_failed, 500),
+                        err.message ?: getString(R.string.api_settings_failed, "500"),
                         android.widget.Toast.LENGTH_SHORT
                     ).show()
                     syncAgentStatus()
