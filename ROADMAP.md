@@ -13,3 +13,14 @@ fallback creates a single SIP registration and call. Measure call interruption
 on Wi-Fi to mobile transitions and compare jitter and latency on lossy networks.
 
 Open proposals belong in [Ideas](IDEAS.md).
+
+## Code maintenance
+
+Reuse the existing shared components under `ui/` (`BaseActivity`, `BrandLook`,
+`ImageViewerDialog`), `util/` (`L10n`, `MediaUrls`, `SearchUtils`), and
+`data/SimpleImageLoader` instead of duplicating adapter or screen helpers.
+`ApiClient` and `SessionRefreshInterceptor` own authenticated mobile HTTP
+requests, while `SipWebRtcEngine` and `PbxForegroundService` own SIP/WebRTC and
+call lifecycle state. Check responses from the oldest supported PBX when a mobile
+endpoint changes, and keep changes aligned with the
+[shared code simplification plan](https://github.com/mahirgul/AiPBX/blob/main/docs/code-simplification.md).
