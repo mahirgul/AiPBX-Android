@@ -627,7 +627,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
                 description = L10n.str(R.string.notif_channel_calls_desc)
                 setSound(null, null) // Audio is handled via MediaPlayer
                 enableVibration(false)
-                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             }
             nm.createNotificationChannel(callChannel)
 
@@ -808,6 +808,13 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
 
         val effectiveName = callerName.takeIf { it.isNotBlank() } ?: callerNumber.takeIf { it.isNotBlank() } ?: getString(R.string.vm_unknown_caller)
         val effectiveNumber = if (callerNumber.isNotBlank() && callerNumber != effectiveName) callerNumber else ""
+        val publicVersion = NotificationCompat.Builder(this, CHANNEL_ID_CALLS)
+            .setContentTitle(getString(R.string.incoming_call_title))
+            .setContentText(getString(R.string.call_from_pbx))
+            .setSmallIcon(R.drawable.ic_stat_aipbx)
+            .setColor(0xFF0284C7.toInt())
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .build()
         val builder = NotificationCompat.Builder(this, CHANNEL_ID_CALLS)
             .setContentTitle(getString(R.string.notif_incoming_call_title, effectiveName))
             .setContentText(if (effectiveNumber.isNotEmpty()) getString(R.string.notif_incoming_call_desc, effectiveNumber) else getString(R.string.call_from_pbx))
@@ -816,7 +823,8 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setFullScreenIntent(fullScreenPending, true)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(publicVersion)
             .setAutoCancel(true)
             .setOngoing(true)
             .addAction(R.drawable.ic_call_end, getString(R.string.action_decline), pendingDecline)

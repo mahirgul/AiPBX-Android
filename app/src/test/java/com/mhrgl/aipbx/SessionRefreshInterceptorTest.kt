@@ -6,7 +6,9 @@ import com.mhrgl.aipbx.data.SessionRefreshStore
 import com.mhrgl.aipbx.data.httpsEndpoint
 import com.mhrgl.aipbx.data.mobileBearerRequest
 import com.mhrgl.aipbx.data.mobileSessionTransport
+import com.mhrgl.aipbx.data.parseQrServerHost
 import com.mhrgl.aipbx.model.LoginResponse
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.mockwebserver.MockResponse
@@ -233,5 +235,27 @@ class SessionRefreshInterceptorTest {
             assertEquals("Bearer old-token", server.takeRequest().getHeader("Authorization"))
         }
         assertEquals(0, other.requestCount)
+    }
+
+    @Test fun httpsEndpointAndBearerRequestRejectEmbeddedCredentials() {
+        assertThrows(IllegalArgumentException::class.java) {
+            httpsEndpoint("https://trusted.com@evil.com", "/api/mobile/ping.php")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            httpsEndpoint("https://user:pass@evil.com", "/api/mobile/qr_login.php")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            httpsEndpoint("https://:pass@evil.com", "/api/mobile/ping.php")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            mobileBearerRequest("https://trusted.com@evil.com/api/mobile/features.php", "fixture-token")
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            mobileBearerRequest("https://user:pass@evil.com/api/mobile/features.php".toHttpUrl(), "fixture-token")
+        }
+        assertEquals("pbx.example.test", parseQrServerHost("https://pbx.example.test"))
+        assertEquals("pbx.example.test:8443", parseQrServerHost("https://pbx.example.test:8443/sub"))
+        assertNull(parseQrServerHost("https://trusted.com@evil.com"))
+        assertNull(parseQrServerHost("http://pbx.example.test"))
     }
 }

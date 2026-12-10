@@ -22,6 +22,11 @@ object SimpleImageLoader {
 
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
+    fun clearCache() {
+        scope.coroutineContext.cancelChildren()
+        memoryCache.evictAll()
+    }
+
     /**
      * @param authToken chat media (/chat/media/…) needs a session — when given it
      *   is downloaded with an Authorization: Bearer header, otherwise the server returns 401.

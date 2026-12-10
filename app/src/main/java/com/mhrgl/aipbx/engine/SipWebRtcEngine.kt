@@ -2,6 +2,7 @@ package com.mhrgl.aipbx.engine
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.net.Uri
 import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +24,7 @@ import androidx.webkit.WebViewAssetLoader
 import com.mhrgl.aipbx.model.CallStatus
 import com.mhrgl.aipbx.model.ConnectionStatus
 import org.json.JSONObject
+import java.io.ByteArrayInputStream
 
 interface SipEngineListener {
     fun onConnectionStatusChanged(status: ConnectionStatus)
@@ -119,9 +121,28 @@ class SipWebRtcEngine(private val context: Context) {
                 .build()
 
             wv.webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val url = request?.url
+                    val allowed = isAllowedEngineUrl(url)
+                    if (!allowed) {
+                        Log.w(TAG, "Blocked WebView navigation to: $url")
+                    }
+                    return !allowed
+                }
+
                 override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                    val url = request?.url ?: return null
-                    return assetLoader.shouldInterceptRequest(url)
+                    val url = request?.url
+                    if (isAllowedEngineUrl(url)) {
+                        assetLoader.shouldInterceptRequest(url!!)?.let { return it }
+                    }
+                    return WebResourceResponse(
+                        "text/plain",
+                        "utf-8",
+                        403,
+                        "Forbidden",
+                        emptyMap(),
+                        ByteArrayInputStream(ByteArray(0))
+                    )
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
@@ -173,8 +194,22 @@ class SipWebRtcEngine(private val context: Context) {
 
             wv.webChromeClient = object : WebChromeClient() {
                 override fun onPermissionRequest(request: PermissionRequest?) {
-                    Log.d(TAG, "WebView onPermissionRequest: ${request?.resources?.joinToString()}")
-                    request?.grant(request.resources ?: arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    if (request == null) return
+                    val origin = request.origin
+                    if (!isAllowedEngineOrigin(origin)) {
+                        Log.w(TAG, "Denied WebView permission request from untrusted origin: $origin")
+                        request.deny()
+                        return
+                    }
+                    val granted = request.resources.orEmpty()
+                        .filter { it in ALLOWED_MEDIA_PERMISSIONS }
+                        .toTypedArray()
+                    Log.d(TAG, "WebView onPermissionRequest: ${granted.joinToString()}")
+                    if (granted.isNotEmpty()) {
+                        request.grant(granted)
+                    } else {
+                        request.deny()
+                    }
                 }
 
                 override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
@@ -538,5 +573,21 @@ class SipWebRtcEngine(private val context: Context) {
 
     companion object {
         private const val TAG = "SipWebRtcEngine"
+        private const val APP_ASSETS_HOST = "appassets.androidplatform.net"
+        private val ALLOWED_MEDIA_PERMISSIONS = setOf(
+            PermissionRequest.RESOURCE_AUDIO_CAPTURE,
+            PermissionRequest.RESOURCE_VIDEO_CAPTURE
+        )
+
+        private fun isAllowedEngineOrigin(origin: Uri?): Boolean =
+            origin != null &&
+                origin.scheme.equals("https", ignoreCase = true) &&
+                origin.host.equals(APP_ASSETS_HOST, ignoreCase = true) &&
+                origin.userInfo == null &&
+                (origin.port == -1 || origin.port == 443)
+
+        private fun isAllowedEngineUrl(url: Uri?): Boolean =
+            isAllowedEngineOrigin(url) &&
+                url?.path?.startsWith("/assets/") == true
     }
 }

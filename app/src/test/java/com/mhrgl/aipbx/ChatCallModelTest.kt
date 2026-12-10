@@ -131,12 +131,21 @@ class ChatCallModelTest {
         var dir = File(System.getProperty("user.dir") ?: ".")
         if (dir.name == "app") dir = dir.parentFile ?: dir
         val phoneEngine = File(dir, "app/src/main/assets/phone_engine.html")
+        val sipCore = File(dir, "app/src/main/assets/aipbx-sip-core.js")
         assertTrue("phone_engine.html must exist at ${phoneEngine.absolutePath}", phoneEngine.exists())
+        assertTrue("aipbx-sip-core.js must exist at ${sipCore.absolutePath}", sipCore.exists())
 
         val html = phoneEngine.readText()
+        assertTrue("phone_engine.html must load aipbx-sip-core.js", html.contains("aipbx-sip-core.js"))
+
+        val js = sipCore.readText()
         assertTrue(
             "makeCall must allow /^cc[0-9]+$/ so cc123456789012 is not stripped",
-            html.contains("/^cc[0-9]+\$/.test(rawTarget)")
+            js.contains("/^cc[0-9]+\$/.test(rawTarget)")
+        )
+        assertTrue(
+            "JsSIP UA must set contact_uri literal IPv4 to avoid Asterisk .invalid DNS errors",
+            js.contains("@192.0.2.1;transport=ws")
         )
     }
 }

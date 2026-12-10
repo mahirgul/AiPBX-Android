@@ -9,11 +9,10 @@ from googleapiclient.errors import HttpError
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-KEY_FILE = os.environ.get('PLAY_STORE_JSON_KEY_FILE') or os.path.join(BASE_DIR, 'hosting-1-491712-4626c13e8f8b.json')
+KEY_FILE = os.environ.get('PLAY_STORE_JSON_KEY_FILE') or os.path.join(BASE_DIR, 'play-service-account.json')
 if not os.path.exists(KEY_FILE):
     import glob
     candidates = (
-        glob.glob(os.path.join(BASE_DIR, 'hosting-*.json')) +
         glob.glob(os.path.join(BASE_DIR, '*service-account*.json')) +
         glob.glob(os.path.join(BASE_DIR, 'play-*.json'))
     )

@@ -123,7 +123,6 @@ class ChatWebSocketManager private constructor() {
         val fullWsUrl = try {
             httpsEndpoint(baseUrl, "/chat/ws")
                 .newBuilder()
-                .addQueryParameter("token", token)
                 .addQueryParameter("active", if (appActive) "1" else "0")
                 .build()
                 .toString()
@@ -137,11 +136,12 @@ class ChatWebSocketManager private constructor() {
         currentToken = token
         isManuallyClosed = false
 
-        // Never the token: these logs can be shared from the app's log viewer.
-        Log.i(TAG, "Connecting to Chat WS: ${fullWsUrl.replace(Regex("token=[^&]*"), "token=REDACTED")}")
+        // Auth token is sent in the Authorization header rather than the URL query string.
+        Log.i(TAG, "Connecting to Chat WS: $fullWsUrl")
 
         val request = Request.Builder()
             .url(fullWsUrl)
+            .header("Authorization", "Bearer $token")
             .build()
 
         val old = webSocket
@@ -342,7 +342,7 @@ class ChatWebSocketManager private constructor() {
                         }
                     }
                 } catch (e: Exception) {
-                    Log.e(TAG, "Error parsing WS incoming frame: $text", e)
+                    Log.e(TAG, "Error parsing WS incoming frame: length=${text.length}", e)
                 }
             }
 

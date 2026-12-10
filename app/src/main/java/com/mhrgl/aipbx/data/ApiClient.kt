@@ -1062,6 +1062,7 @@ internal fun httpsEndpoint(baseUrl: String, path: String): HttpUrl {
     val base = rawBase.toHttpUrlOrNull()
         ?: throw IllegalArgumentException("HTTPS server URL is required")
     require(base.isHttps && base.host.isNotBlank()) { "HTTPS server URL is required" }
+    require(base.username.isEmpty() && base.password.isEmpty()) { "HTTPS server URL must not contain credentials" }
     require(base.query == null && base.fragment == null) { "HTTPS server URL must not contain query or fragment" }
     val basePath = base.encodedPath.trimEnd('/')
     val cleanPath = if (path.startsWith('/')) path else "/$path"
@@ -1070,8 +1071,17 @@ internal fun httpsEndpoint(baseUrl: String, path: String): HttpUrl {
         .build()
 }
 
+/** Validates a server base URL via [httpsEndpoint] and returns its canonical OkHttp host[:port] for UI confirmation. */
+internal fun parseQrServerHost(serverUrl: String): String? = try {
+    val parsed = httpsEndpoint(serverUrl, "/api/mobile/qr_login.php")
+    if (parsed.port != 443) "${parsed.host}:${parsed.port}" else parsed.host
+} catch (_: IllegalArgumentException) {
+    null
+}
+
 internal fun mobileBearerRequest(endpoint: HttpUrl, token: String): Request.Builder {
     require(endpoint.isHttps && endpoint.host.isNotBlank()) { "Authenticated mobile API requests require HTTPS" }
+    require(endpoint.username.isEmpty() && endpoint.password.isEmpty()) { "Authenticated mobile API requests must not contain URL credentials" }
     require(token.isNotBlank()) { "Missing mobile API session token" }
     return Request.Builder().url(endpoint).header("Authorization", "Bearer $token")
 }

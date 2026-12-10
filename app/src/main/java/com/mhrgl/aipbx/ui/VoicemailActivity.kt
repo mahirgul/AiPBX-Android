@@ -63,6 +63,11 @@ class VoicemailActivity : BaseActivity() {
         stopPlayback()
     }
 
+    override fun onDestroy() {
+        super.onDestroy()
+        stopPlayback()
+    }
+
     private fun load() {
         val url = prefs.serverUrl
         val token = prefs.token ?: return
@@ -93,8 +98,12 @@ class VoicemailActivity : BaseActivity() {
         lifecycleScope.launch {
             val file = File(cacheDir, "voicemail.wav")
             val res = apiClient.downloadVoicemail(url, token, msg.id, file)
-            if (playingId != msg.id) return@launch
+            if (playingId != msg.id) {
+                if (playingId == null) deleteVoicemailCacheFile()
+                return@launch
+            }
             if (res.isFailure) {
+                deleteVoicemailCacheFile()
                 playingId = null
                 adapter.notifyDataSetChanged()
                 Toast.makeText(this@VoicemailActivity, getString(R.string.vm_play_failed), Toast.LENGTH_LONG).show()
@@ -106,6 +115,11 @@ class VoicemailActivity : BaseActivity() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                     setDataSource(file.absolutePath)
                     setOnCompletionListener { stopPlayback() }
+                    setOnErrorListener { _, _, _ ->
+                        stopPlayback()
+                        Toast.makeText(this@VoicemailActivity, getString(R.string.vm_play_failed), Toast.LENGTH_LONG).show()
+                        true
+                    }
                     prepare()
                     start()
                 }
@@ -136,10 +150,15 @@ class VoicemailActivity : BaseActivity() {
     private fun stopPlayback() {
         player?.runCatching { stop(); release() }
         player = null
+        deleteVoicemailCacheFile()
         if (playingId != null) {
             playingId = null
             adapter.notifyDataSetChanged()
         }
+    }
+
+    private fun deleteVoicemailCacheFile() {
+        runCatching { File(cacheDir, "voicemail.wav").delete() }
     }
 
     private fun confirmDelete(msg: VoicemailMessage) {

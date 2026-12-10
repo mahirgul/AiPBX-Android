@@ -22,6 +22,7 @@ import com.mhrgl.aipbx.BuildConfig
 import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.ApiClient
 import com.mhrgl.aipbx.data.AppPreferences
+import com.mhrgl.aipbx.data.parseQrServerHost
 import com.mhrgl.aipbx.databinding.ActivityLoginBinding
 import com.mhrgl.aipbx.service.FcmHelper
 import com.mhrgl.aipbx.service.PbxForegroundService
@@ -147,7 +148,7 @@ class LoginActivity : BaseActivity() {
             if (type == "aipbx_qr_login") {
                 val serverUrl = json.optString("server").trim().trimEnd('/')
                 val qrToken = json.optString("qr_token")
-                if (serverUrl.startsWith("https://", ignoreCase = true) && qrToken.isNotEmpty()) {
+                if (parseQrServerHost(serverUrl) != null && qrToken.isNotEmpty()) {
                     // Ask when connecting to a server different from the saved one:
                     // a random QR must not connect the app to another PBX.
                     if (serverUrl.equals(prefs.serverUrl.trim().trimEnd('/'), ignoreCase = true)) {
@@ -210,8 +211,7 @@ class LoginActivity : BaseActivity() {
             "login" -> {
                 val serverUrl = uri.getQueryParameter("server")?.trim()?.trimEnd('/') ?: ""
                 val token = uri.getQueryParameter("token")?.trim() ?: ""
-                val validServer = serverUrl.startsWith("https://", ignoreCase = true)
-                if (!validServer || token.isEmpty()) {
+                if (parseQrServerHost(serverUrl) == null || token.isEmpty()) {
                     showError(getString(R.string.err_login_link))
                     return
                 }
@@ -230,7 +230,7 @@ class LoginActivity : BaseActivity() {
                 if (uri.getQueryParameter("success") == "1") {
                     val code = uri.getQueryParameter("code")
                     val serverUrl = prefs.serverUrl.trim().trimEnd('/')
-                    if (code.isNullOrEmpty() || serverUrl.isEmpty()) {
+                    if (code.isNullOrEmpty() || parseQrServerHost(serverUrl) == null) {
                         showError(getString(R.string.err_google_incomplete))
                     } else {
                         confirmServerThen(serverUrl) { replace -> performQrLogin(serverUrl, code, replace) }
@@ -248,7 +248,11 @@ class LoginActivity : BaseActivity() {
      * attacker's PBX. If a session is open, the user is told it will be closed.
      */
     private fun confirmServerThen(serverUrl: String, onConfirmed: (replaceSession: Boolean) -> Unit) {
-        val host = Uri.parse(serverUrl).host ?: serverUrl
+        val host = parseQrServerHost(serverUrl)
+        if (host == null) {
+            showError(getString(R.string.err_qr_missing_params))
+            return
+        }
         val loggedIn = prefs.isLoggedIn
         val message = StringBuilder(getString(R.string.confirm_server_login, host))
         if (loggedIn) {
@@ -276,6 +280,7 @@ class LoginActivity : BaseActivity() {
         prefs.clearAuth()
         ChatWebSocketManager.instance.disconnect()
         stopService(Intent(this, PbxForegroundService::class.java))
+        SessionExpiry.clearSensitiveCaches(this)
     }
 
     private fun onLoginSuccess(response: com.mhrgl.aipbx.model.LoginResponse) {

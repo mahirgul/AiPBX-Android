@@ -5,7 +5,6 @@ import com.mhrgl.aipbx.util.L10n
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
@@ -20,6 +19,7 @@ import com.mhrgl.aipbx.BuildConfig
 import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.ApiClient
 import com.mhrgl.aipbx.data.AppPreferences
+import com.mhrgl.aipbx.data.parseQrServerHost
 import com.mhrgl.aipbx.databinding.ActivityServerSetupBinding
 import com.mhrgl.aipbx.service.FcmHelper
 import com.mhrgl.aipbx.service.PbxForegroundService
@@ -149,7 +149,7 @@ class ServerSetupActivity : BaseActivity() {
             if (type == "aipbx_qr_login") {
                 val serverUrl = json.optString("server").trim().trimEnd('/')
                 val qrToken = json.optString("qr_token")
-                if (serverUrl.startsWith("https://", ignoreCase = true) && qrToken.isNotEmpty()) {
+                if (parseQrServerHost(serverUrl) != null && qrToken.isNotEmpty()) {
                     confirmServerThen(serverUrl) { performQrLogin(serverUrl, qrToken) }
                 } else {
                     showError(getString(R.string.err_qr_missing_params))
@@ -163,7 +163,11 @@ class ServerSetupActivity : BaseActivity() {
     }
 
     private fun confirmServerThen(serverUrl: String, onConfirmed: () -> Unit) {
-        val host = Uri.parse(serverUrl).host ?: serverUrl
+        val host = parseQrServerHost(serverUrl)
+        if (host == null) {
+            showError(getString(R.string.err_qr_missing_params))
+            return
+        }
         androidx.appcompat.app.AlertDialog.Builder(this)
             .setTitle(getString(R.string.mobile_login_title))
             .setMessage(getString(R.string.confirm_server_login, host))

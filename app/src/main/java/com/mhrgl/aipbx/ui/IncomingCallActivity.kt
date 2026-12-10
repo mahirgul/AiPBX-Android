@@ -76,14 +76,22 @@ class IncomingCallActivity : BaseActivity(), SipEngineListener {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 performAnswer()
             } else {
-                requestMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                runAfterUnlockForPermission {
+                    requestMicPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                }
             }
         }
 
         binding.btnAnswerVideo.setOnClickListener {
             val needed = listOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA)
                 .filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-            if (needed.isEmpty()) performAnswer(withVideo = true) else requestVideoPermissionsLauncher.launch(needed.toTypedArray())
+            if (needed.isEmpty()) {
+                performAnswer(withVideo = true)
+            } else {
+                runAfterUnlockForPermission {
+                    requestVideoPermissionsLauncher.launch(needed.toTypedArray())
+                }
+            }
         }
 
         binding.btnDecline.setOnClickListener {
@@ -174,16 +182,34 @@ class IncomingCallActivity : BaseActivity(), SipEngineListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
             setTurnScreenOn(true)
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-            km.requestDismissKeyguard(this, null)
         } else {
             @Suppress("DEPRECATION")
             window.addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                        WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD or
                         WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             )
         }
+    }
+
+    private inline fun runAfterUnlockForPermission(crossinline action: () -> Unit) {
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        if (km == null || !km.isKeyguardLocked) {
+            action()
+            return
+        }
+        km.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() {
+                if (!isFinishing && !isDestroyed) action()
+            }
+
+            override fun onDismissCancelled() {
+                // Keep incoming call screen visible if user cancels unlock.
+            }
+
+            override fun onDismissError() {
+                if (!isFinishing && !isDestroyed) action()
+            }
+        })
     }
 
     override fun onStart() {

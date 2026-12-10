@@ -3,8 +3,7 @@
     @android.webkit.JavascriptInterface <methods>;
 }
 -keep class com.mhrgl.aipbx.model.** { *; }
--keep class com.mhrgl.aipbx.engine.** { *; }
--keep class com.mhrgl.aipbx.data.** { *; }
+-keep class com.mhrgl.aipbx.engine.SipWebRtcEngine$AndroidBridge { *; }
 -keepclassmembers enum * { *; }
 
 # Gson rules

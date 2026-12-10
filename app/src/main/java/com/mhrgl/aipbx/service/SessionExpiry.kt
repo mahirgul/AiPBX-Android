@@ -13,8 +13,10 @@ import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.AuthSession
 import com.mhrgl.aipbx.data.AppPreferences
 import com.mhrgl.aipbx.data.ChatWebSocketManager
+import com.mhrgl.aipbx.data.SimpleImageLoader
 import com.mhrgl.aipbx.ui.LoginActivity
 import com.mhrgl.aipbx.util.L10n
+import java.io.File
 
 /**
  * Signs the app out when the server no longer accepts the saved session (#17): the token
@@ -45,6 +47,7 @@ object SessionExpiry {
         } catch (e: Exception) {
             Log.w(TAG, "Could not stop the service", e)
         }
+        clearSensitiveCaches(appContext)
 
         val intent = Intent(appContext, LoginActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
@@ -68,5 +71,14 @@ object SessionExpiry {
             .build()
         val nm = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(NOTIFICATION_ID, notification)
+    }
+
+    /** Clears transient sensitive files from cacheDir and evicts in-memory media caches on sign-out. */
+    fun clearSensitiveCaches(context: Context) {
+        val cacheDir = context.applicationContext.cacheDir
+        for (name in listOf("voicemail.wav", "attachments", "camera", "chat_upload", "logs")) {
+            runCatching { File(cacheDir, name).deleteRecursively() }
+        }
+        runCatching { SimpleImageLoader.clearCache() }
     }
 }
