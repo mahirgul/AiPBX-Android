@@ -29,16 +29,17 @@ on:
         type: choice
         options: [ completed, draft, inProgress, halted ]
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: android-ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 jobs:
   build:
     name: Build & Test Android App
+    permissions:
+      contents: read
     outputs:
       has_keystore: ${{ steps.keystore.outputs.has_keystore }}
     runs-on: ubuntu-latest
