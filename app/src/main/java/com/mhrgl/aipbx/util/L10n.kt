@@ -49,6 +49,7 @@ object L10n {
         "sr" to "Srpski",
         "sv" to "Svenska",
         "uk" to "Українська",
+        "zh" to "中文",
     )
     private val SUPPORTED = NAMES.keys.toList()
 

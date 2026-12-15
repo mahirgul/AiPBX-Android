@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Samtalet avslutades · %1$s · %2$d deltagare</string>
     <string name="chat_call_ended">Samtalet avslutades</string>
     <string name="chat_call_failed">Kunde inte starta eller gå med i samtal: %1$s</string>
+    <string name="agent_login">Logga in i köer</string>
+    <string name="agent_logout">Logga ut från köer</string>
+    <string name="agent_no_queues">Inga kontaktcenterköer tilldelade denna anknytning.</string>
+    <string name="agent_pause">Ta rast</string>
+    <string name="agent_pick_reason">Välj rastorsak</string>
+    <string name="agent_resume">Återuppta</string>
+    <string name="agent_static_badge">Statisk</string>
+    <string name="agent_status_offline">Utloggad från köer</string>
+    <string name="agent_status_paused">Pausad (%1$s)</string>
+    <string name="agent_status_ready">Redo</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Kontaktcenteragent</string>
 </resources>

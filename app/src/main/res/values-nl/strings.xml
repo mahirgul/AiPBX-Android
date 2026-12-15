@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Oproep beëindigd · %1$s · %2$d deelnemers</string>
     <string name="chat_call_ended">Oproep beëindigd</string>
     <string name="chat_call_failed">Kan oproep niet starten of eraan deelnemen: %1$s</string>
+    <string name="agent_login">Aanmelden bij wachtrijen</string>
+    <string name="agent_logout">Afmelden bij wachtrijen</string>
+    <string name="agent_no_queues">Geen callcenter-wachtrijen toegewezen aan dit toestel.</string>
+    <string name="agent_pause">Pauze nemen</string>
+    <string name="agent_pick_reason">Selecteer pauzereden</string>
+    <string name="agent_resume">Hervatten</string>
+    <string name="agent_static_badge">Statisch</string>
+    <string name="agent_status_offline">Afgemeld bij wachtrijen</string>
+    <string name="agent_status_paused">Gepauzeerd (%1$s)</string>
+    <string name="agent_status_ready">Gereed</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Callcenter-agent</string>
 </resources>

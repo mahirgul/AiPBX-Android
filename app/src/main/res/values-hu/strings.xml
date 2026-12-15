@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Hívás véget ért · %1$s · %2$d résztvevő</string>
     <string name="chat_call_ended">Hívás véget ért</string>
     <string name="chat_call_failed">Nem sikerült elindítani vagy csatlakozni a híváshoz: %1$s</string>
+    <string name="agent_login">Bejelentkezés sorokba</string>
+    <string name="agent_logout">Kijelentkezés sorokból</string>
+    <string name="agent_no_queues">Ehhez a mellékhez nincs hozzárendelve call center sor.</string>
+    <string name="agent_pause">Szünet</string>
+    <string name="agent_pick_reason">Válasszon szünet okot</string>
+    <string name="agent_resume">Folytatás</string>
+    <string name="agent_static_badge">Statikus</string>
+    <string name="agent_status_offline">Kijelentkezve a sorokból</string>
+    <string name="agent_status_paused">Szünetel (%1$s)</string>
+    <string name="agent_status_ready">Kész</string>
+    <string name="agent_tab_title">Ügynök</string>
+    <string name="agent_title">Call center ügynök</string>
 </resources>

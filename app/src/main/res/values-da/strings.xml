@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Opkald afsluttet · %1$s · %2$d deltagere</string>
     <string name="chat_call_ended">Opkald afsluttet</string>
     <string name="chat_call_failed">Kunne ikke starte eller deltage i opkald: %1$s</string>
+    <string name="agent_login">Log ind i køer</string>
+    <string name="agent_logout">Log ud af køer</string>
+    <string name="agent_no_queues">Ingen callcenter-køer tildelt dette lokalnummer.</string>
+    <string name="agent_pause">Hold pause</string>
+    <string name="agent_pick_reason">Vælg pauseårsag</string>
+    <string name="agent_resume">Genoptag</string>
+    <string name="agent_static_badge">Statisk</string>
+    <string name="agent_status_offline">Logget ud af køer</string>
+    <string name="agent_status_paused">På pause (%1$s)</string>
+    <string name="agent_status_ready">Klar</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Callcenter-agent</string>
 </resources>

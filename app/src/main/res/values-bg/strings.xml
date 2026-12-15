@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Разговорът приключи · %1$s · %2$d участници</string>
     <string name="chat_call_ended">Разговорът приключи</string>
     <string name="chat_call_failed">Неуспешно стартиране или присъединяване към разговора: %1$s</string>
+    <string name="agent_login">Вход в опашки</string>
+    <string name="agent_logout">Изход от опашки</string>
+    <string name="agent_no_queues">Няма назначени опашки за този вътрешен номер.</string>
+    <string name="agent_pause">Почивка</string>
+    <string name="agent_pick_reason">Изберете причина за почивка</string>
+    <string name="agent_resume">Продължи</string>
+    <string name="agent_static_badge">Статичен</string>
+    <string name="agent_status_offline">Излязъл от опашките</string>
+    <string name="agent_status_paused">В почивка (%1$s)</string>
+    <string name="agent_status_ready">Готов</string>
+    <string name="agent_tab_title">Агент</string>
+    <string name="agent_title">Агент на кол център</string>
 </resources>

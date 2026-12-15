@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Вызов завершён · %1$s · %2$d участн.</string>
     <string name="chat_call_ended">Вызов завершён</string>
     <string name="chat_call_failed">Не удалось начать вызов или присоединиться: %1$s</string>
+    <string name="agent_login">Войти в очереди</string>
+    <string name="agent_logout">Выйти из очередей</string>
+    <string name="agent_no_queues">К этому внутреннему номеру не привязаны очереди колл-центра.</string>
+    <string name="agent_pause">Взять перерыв</string>
+    <string name="agent_pick_reason">Выберите причину перерыва</string>
+    <string name="agent_resume">Продолжить</string>
+    <string name="agent_static_badge">Статический</string>
+    <string name="agent_status_offline">Вышел из очередей</string>
+    <string name="agent_status_paused">На паузе (%1$s)</string>
+    <string name="agent_status_ready">Готов</string>
+    <string name="agent_tab_title">Оператор</string>
+    <string name="agent_title">Оператор колл-центра</string>
 </resources>

@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Hovor ukončen · %1$s · %2$d účastníků</string>
     <string name="chat_call_ended">Hovor ukončen</string>
     <string name="chat_call_failed">Nepodařilo se zahájit hovor nebo se připojit: %1$s</string>
+    <string name="agent_login">Přihlásit do front</string>
+    <string name="agent_logout">Odhlásit z front</string>
+    <string name="agent_no_queues">K této klapce nejsou přiřazeny žádné fronty.</string>
+    <string name="agent_pause">Pauza</string>
+    <string name="agent_pick_reason">Vyberte důvod pauzy</string>
+    <string name="agent_resume">Pokračovat</string>
+    <string name="agent_static_badge">Statický</string>
+    <string name="agent_status_offline">Odhlášen z front</string>
+    <string name="agent_status_paused">Pauza (%1$s)</string>
+    <string name="agent_status_ready">Připraven</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Agent call centra</string>
 </resources>

@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Poziv je završio · %1$s · %2$d sudionika</string>
     <string name="chat_call_ended">Poziv je završio</string>
     <string name="chat_call_failed">Nije moguće pokrenuti ili se pridružiti pozivu: %1$s</string>
+    <string name="agent_login">Prijava u redove</string>
+    <string name="agent_logout">Odjava iz redova</string>
+    <string name="agent_no_queues">Ovom lokalu nisu dodijeljeni redovi pozivnog centra.</string>
+    <string name="agent_pause">Uzmi pauzu</string>
+    <string name="agent_pick_reason">Odaberi razlog pauze</string>
+    <string name="agent_resume">Nastavi</string>
+    <string name="agent_static_badge">Statički</string>
+    <string name="agent_status_offline">Odjavljen iz redova</string>
+    <string name="agent_status_paused">Na pauzi (%1$s)</string>
+    <string name="agent_status_ready">Spreman</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Agent pozivnog centra</string>
 </resources>

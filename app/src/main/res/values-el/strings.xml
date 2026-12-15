@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Η κλήση έληξε · %1$s · %2$d συμμετέχοντες</string>
     <string name="chat_call_ended">Η κλήση έληξε</string>
     <string name="chat_call_failed">Αδυναμία έναρξης ή συμμετοχής στην κλήση: %1$s</string>
+    <string name="agent_login">Σύνδεση στις ουρές</string>
+    <string name="agent_logout">Αποσύνδεση από ουρές</string>
+    <string name="agent_no_queues">Δεν έχουν ανατεθεί ουρές κέντρου κλήσεων σε αυτό το εσωτερικό.</string>
+    <string name="agent_pause">Διάλειμμα</string>
+    <string name="agent_pick_reason">Επιλογή λόγου διαλείμματος</string>
+    <string name="agent_resume">Συνέχεια</string>
+    <string name="agent_static_badge">Στατικός</string>
+    <string name="agent_status_offline">Αποσυνδεδεμένος από ουρές</string>
+    <string name="agent_status_paused">Σε παύση (%1$s)</string>
+    <string name="agent_status_ready">Έτοιμος</string>
+    <string name="agent_tab_title">Εκπρόσωπος</string>
+    <string name="agent_title">Εκπρόσωπος Κέντρου Κλήσεων</string>
 </resources>

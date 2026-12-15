@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Samtalen er avsluttet · %1$s · %2$d deltakere</string>
     <string name="chat_call_ended">Samtalen er avsluttet</string>
     <string name="chat_call_failed">Kunne ikke starte eller bli med i samtale: %1$s</string>
+    <string name="agent_login">Logg på køer</string>
+    <string name="agent_logout">Logg av køer</string>
+    <string name="agent_no_queues">Ingen kundesenterkøer er tildelt dette internnummeret.</string>
+    <string name="agent_pause">Ta pause</string>
+    <string name="agent_pick_reason">Velg pauseårsak</string>
+    <string name="agent_resume">Gjenoppta</string>
+    <string name="agent_static_badge">Statisk</string>
+    <string name="agent_status_offline">Logget av køer</string>
+    <string name="agent_status_paused">På pause (%1$s)</string>
+    <string name="agent_status_ready">Klar</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Kundesenteragent</string>
 </resources>

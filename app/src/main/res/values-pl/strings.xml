@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Rozmowa zakończona · %1$s · %2$d uczestników</string>
     <string name="chat_call_ended">Rozmowa zakończona</string>
     <string name="chat_call_failed">Nie udało się rozpocząć rozmowy ani do niej dołączyć: %1$s</string>
+    <string name="agent_login">Zaloguj do kolejek</string>
+    <string name="agent_logout">Wyloguj z kolejek</string>
+    <string name="agent_no_queues">Do tego numeru wewnętrznego nie przypisano kolejek.</string>
+    <string name="agent_pause">Przerwa</string>
+    <string name="agent_pick_reason">Wybierz powód przerwy</string>
+    <string name="agent_resume">Wznów</string>
+    <string name="agent_static_badge">Statyczny</string>
+    <string name="agent_status_offline">Wylogowany z kolejek</string>
+    <string name="agent_status_paused">Wstrzymany (%1$s)</string>
+    <string name="agent_status_ready">Gotowy</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Agent call center</string>
 </resources>

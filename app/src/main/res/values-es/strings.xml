@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Llamada finalizada · %1$s · %2$d participantes</string>
     <string name="chat_call_ended">Llamada finalizada</string>
     <string name="chat_call_failed">No se pudo iniciar o unirse a la llamada: %1$s</string>
+    <string name="agent_login">Iniciar sesión en colas</string>
+    <string name="agent_logout">Cerrar sesión en colas</string>
+    <string name="agent_no_queues">No hay colas de centro de llamadas asignadas a esta extensión.</string>
+    <string name="agent_pause">Tomar descanso</string>
+    <string name="agent_pick_reason">Seleccionar motivo de descanso</string>
+    <string name="agent_resume">Reanudar</string>
+    <string name="agent_static_badge">Estático</string>
+    <string name="agent_status_offline">Desconectado de colas</string>
+    <string name="agent_status_paused">En pausa (%1$s)</string>
+    <string name="agent_status_ready">Listo</string>
+    <string name="agent_tab_title">Agente</string>
+    <string name="agent_title">Agente de centro de llamadas</string>
 </resources>

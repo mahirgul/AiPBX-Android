@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Chiamata terminata · %1$s · %2$d partecipanti</string>
     <string name="chat_call_ended">Chiamata terminata</string>
     <string name="chat_call_failed">Impossibile avviare o partecipare alla chiamata: %1$s</string>
+    <string name="agent_login">Accedi alle code</string>
+    <string name="agent_logout">Esci dalle code</string>
+    <string name="agent_no_queues">Nessuna coda del call center assegnata a questo interno.</string>
+    <string name="agent_pause">Fai pausa</string>
+    <string name="agent_pick_reason">Seleziona motivo pausa</string>
+    <string name="agent_resume">Riprendi</string>
+    <string name="agent_static_badge">Statico</string>
+    <string name="agent_status_offline">Disconnesso dalle code</string>
+    <string name="agent_status_paused">In pausa (%1$s)</string>
+    <string name="agent_status_ready">Pronto</string>
+    <string name="agent_tab_title">Agente</string>
+    <string name="agent_title">Agente call center</string>
 </resources>

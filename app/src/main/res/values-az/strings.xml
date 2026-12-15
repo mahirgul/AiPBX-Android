@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Zəng bitdi · %1$s · %2$d iştirakçı</string>
     <string name="chat_call_ended">Zəng bitdi</string>
     <string name="chat_call_failed">Zəngə başlamaq və ya qoşulmaq mümkün olmadı: %1$s</string>
+    <string name="agent_login">Növbələrə daxil ol</string>
+    <string name="agent_logout">Növbələrdən çıx</string>
+    <string name="agent_no_queues">Bu daxili nömrəyə təyin edilmiş çağrı mərkəzi növbəsi yoxdur.</string>
+    <string name="agent_pause">Fasilə götür</string>
+    <string name="agent_pick_reason">Fasilə səbəbini seçin</string>
+    <string name="agent_resume">Davam et</string>
+    <string name="agent_static_badge">Statik</string>
+    <string name="agent_status_offline">Növbələrdən çıxılıb</string>
+    <string name="agent_status_paused">Fasilədə (%1$s)</string>
+    <string name="agent_status_ready">Hazır</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Çağrı Mərkəzi Agenti</string>
 </resources>

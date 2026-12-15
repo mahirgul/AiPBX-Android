@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Anruf beendet · %1$s · %2$d Teilnehmer</string>
     <string name="chat_call_ended">Anruf beendet</string>
     <string name="chat_call_failed">Anruf konnte nicht gestartet oder beigetreten werden: %1$s</string>
+    <string name="agent_login">In Warteschlangen anmelden</string>
+    <string name="agent_logout">Aus Warteschlangen abmelden</string>
+    <string name="agent_no_queues">Dieser Nebenstelle sind keine Callcenter-Warteschlangen zugewiesen.</string>
+    <string name="agent_pause">Pause einlegen</string>
+    <string name="agent_pick_reason">Pausengrund auswählen</string>
+    <string name="agent_resume">Fortsetzen</string>
+    <string name="agent_static_badge">Statisch</string>
+    <string name="agent_status_offline">Von Warteschlangen abgemeldet</string>
+    <string name="agent_status_paused">Pausiert (%1$s)</string>
+    <string name="agent_status_ready">Bereit</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Callcenter-Agent</string>
 </resources>

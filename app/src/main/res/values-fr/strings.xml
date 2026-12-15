@@ -434,4 +434,16 @@
     <string name="chat_call_ended_summary">Appel terminé · %1$s · %2$d participants</string>
     <string name="chat_call_ended">Appel terminé</string>
     <string name="chat_call_failed">Impossible de démarrer ou de rejoindre l\'appel : %1$s</string>
+    <string name="agent_login">Se connecter aux files</string>
+    <string name="agent_logout">Se déconnecter des files</string>
+    <string name="agent_no_queues">Aucune file d’attente attribuée à ce poste.</string>
+    <string name="agent_pause">Prendre une pause</string>
+    <string name="agent_pick_reason">Sélectionner le motif de pause</string>
+    <string name="agent_resume">Reprendre</string>
+    <string name="agent_static_badge">Statique</string>
+    <string name="agent_status_offline">Déconnecté des files</string>
+    <string name="agent_status_paused">En pause (%1$s)</string>
+    <string name="agent_status_ready">Prêt</string>
+    <string name="agent_tab_title">Agent</string>
+    <string name="agent_title">Agent de centre d’appels</string>
 </resources>
