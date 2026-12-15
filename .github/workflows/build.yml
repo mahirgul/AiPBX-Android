@@ -2,7 +2,7 @@ name: Android CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, next ]
   pull_request:
     branches: [ main ]
   # A published GitHub Release goes to Google Play. A push only builds and tests: the
