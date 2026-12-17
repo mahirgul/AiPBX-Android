@@ -92,7 +92,7 @@ and `release-key.jks` (both private, not committed). `sdk.dir` goes into `local.
 Publishing an AiPBX server release does not publish the Android app. Missing signing or Play
 credentials skip upload; a successful build alone does not mean a store version is available.
 
-Texts live in `app/src/main/res/values*/strings.xml` (23 languages). Release lint checks formatting
+Texts live in `app/src/main/res/values*/strings.xml` (24 languages). Release lint checks formatting
 arguments; keep the same numbered placeholders and compatible argument types in every language.
 
 ## Sign-in and session changes

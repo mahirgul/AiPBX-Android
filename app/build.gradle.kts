@@ -98,7 +98,7 @@ android {
 
     bundle {
         language {
-            // Keep all 23 translations in the base APK so the in-app language
+            // Keep all 24 translations in the base APK so the in-app language
             // switcher works even when Google Play installs from an App Bundle.
             enableSplit = false
         }

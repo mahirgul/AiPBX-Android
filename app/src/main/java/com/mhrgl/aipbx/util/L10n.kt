@@ -15,7 +15,7 @@ import com.mhrgl.aipbx.data.AppPreferences
 import java.util.Locale
 
 /**
- * App language manager supporting all 23 bundled languages across Android 8–16+.
+ * App language manager supporting all 24 bundled languages across Android 8–16+.
  *
  * Ensures synchronous synchronization between [AppPreferences], Android 13+
  * [LocaleManager], [AppCompatDelegate], and Activity base contexts ([wrap]).
