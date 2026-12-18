@@ -18,7 +18,7 @@ class FcmHelperTest {
         assertFalse(FcmHelper.hasValidToken("   "))
         assertFalse(FcmHelper.hasValidToken("device_12345"))
         assertFalse(FcmHelper.hasValidToken("test_token"))
-        assertTrue(FcmHelper.hasValidToken("fU2qqQX1SauKYfIp93:APA91bExample"))
+        assertTrue(FcmHelper.hasValidToken("sample-fcm-registration-token"))
     }
 
     @Test
@@ -31,7 +31,7 @@ class FcmHelperTest {
                     provider = "fcm",
                     fcmProjectId = "proj",
                     fcmAppId = "1:1:android:abc",
-                    fcmApiKey = "AIzaTest"
+                    fcmApiKey = "sample-api-key"
                 )
             )
         )
@@ -42,7 +42,7 @@ class FcmHelperTest {
                     provider = "none",
                     fcmProjectId = "proj",
                     fcmAppId = "1:1:android:abc",
-                    fcmApiKey = "AIzaTest"
+                    fcmApiKey = "sample-api-key"
                 )
             )
         )
@@ -53,7 +53,7 @@ class FcmHelperTest {
                     provider = "fcm",
                     fcmProjectId = "proj",
                     fcmAppId = "",
-                    fcmApiKey = "AIzaTest"
+                    fcmApiKey = "sample-api-key"
                 )
             )
         )
@@ -64,7 +64,7 @@ class FcmHelperTest {
                     provider = "fcm",
                     fcmProjectId = "proj",
                     fcmAppId = "1:1:android:abc",
-                    fcmApiKey = "AIzaTest"
+                    fcmApiKey = "sample-api-key"
                 )
             )
         )
