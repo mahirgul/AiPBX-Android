@@ -12,7 +12,9 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.mhrgl.aipbx.BuildConfig
 import com.mhrgl.aipbx.R
+import com.mhrgl.aipbx.data.AuthSession
 import com.mhrgl.aipbx.engine.VideoLimits
+import com.mhrgl.aipbx.service.FcmHelper
 import com.mhrgl.aipbx.util.AppLogManager
 import com.mhrgl.aipbx.util.FullScreenCallPrompt
 import com.mhrgl.aipbx.util.L10n
@@ -98,7 +100,7 @@ internal fun DialerActivity.setupFeaturesTab() {
     }
 
     binding.btnSyncDevice.setOnClickListener {
-        syncDeviceToken()
+        syncDeviceToken(manual = true)
     }
 
     binding.btnLanguage.text = getString(R.string.language_current, L10n.displayName())
@@ -175,8 +177,7 @@ internal fun DialerActivity.updateFullScreenCallButton() {
 }
 
 internal fun DialerActivity.updateFcmStatusUI() {
-    val fcmToken = prefs.fcmToken
-    if (!fcmToken.isNullOrEmpty()) {
+    if (FcmHelper.hasValidToken(prefs.fcmToken)) {
         binding.tvFcmStatus.text = getString(R.string.fcm_status_active)
         binding.tvFcmStatus.setTextColor(ContextCompat.getColor(this, R.color.status_connected))
     } else {
@@ -284,34 +285,85 @@ internal fun DialerActivity.updateFeaturesOnServer(
     }
 }
 
-internal fun DialerActivity.syncDeviceToken() {
-    val token = prefs.token ?: return
-    val baseUrl = prefs.serverUrl
-    val fcmTok = prefs.fcmToken
-    val hasRealFcm = !fcmTok.isNullOrEmpty() && !fcmTok.startsWith("device_") && !fcmTok.startsWith("test_")
-    val tokenToSend = if (hasRealFcm) fcmTok!! else ""
+internal fun DialerActivity.syncDeviceToken(manual: Boolean = false) {
+    val initialSession = prefs.sessionSnapshot() ?: return
+
+    lifecycleScope.launch {
+        if (manual) {
+            // Pull fresh server config (e.g. newly enabled Google FCM) without requiring re-login/QR.
+            apiClient.refreshSavedSession(initialSession)
+        }
+
+        val session = prefs.sessionSnapshot() ?: return@launch
+        val pushConfig = prefs.pushConfig
+
+        if (FcmHelper.isFcmConfigured(pushConfig)) {
+            // Wait for Firebase token acquisition before registering so startup does not race
+            // ahead with an empty token and leave tvFcmStatus frozen on "FCM off".
+            FcmHelper.initIfConfigured(
+                context = this@syncDeviceToken,
+                pushConfig = pushConfig,
+                registerWithServer = !manual,
+                onTokenResult = { acquiredToken ->
+                    if (isFinishing || isDestroyed) return@initIfConfigured
+                    if (FcmHelper.hasValidToken(acquiredToken)) {
+                        if (manual) {
+                            postDeviceRegistration(session, acquiredToken!!, showToast = true)
+                        } else {
+                            updateFcmStatusUI()
+                        }
+                    } else {
+                        // Firebase unavailable (e.g. no Google Play Services): register device without FCM.
+                        postDeviceRegistration(session, "", showToast = manual)
+                    }
+                }
+            )
+            return@launch
+        }
+
+        // Server does not use FCM: clear stale local Firebase state and register device only.
+        FcmHelper.initIfConfigured(this@syncDeviceToken, pushConfig, registerWithServer = false)
+        postDeviceRegistration(session, "", showToast = manual)
+    }
+}
+
+private fun DialerActivity.postDeviceRegistration(
+    session: AuthSession,
+    fcmToken: String,
+    showToast: Boolean
+) {
+    val hasRealFcm = FcmHelper.hasValidToken(fcmToken)
+    val tokenToSend = if (hasRealFcm) fcmToken.trim() else ""
 
     lifecycleScope.launch {
         val result = apiClient.registerFcmToken(
-            baseUrl = baseUrl,
-            token = token,
+            baseUrl = session.serverUrl,
+            token = session.token,
             fcmToken = tokenToSend,
             deviceId = prefs.deviceUuid,
             deviceName = "${Build.MANUFACTURER} ${Build.MODEL}"
         )
+        if (isFinishing || isDestroyed) return@launch
         result.onSuccess {
+            FcmHelper.markRegistered(session, tokenToSend)
             updateFcmStatusUI()
             if (hasRealFcm) {
-                Toast.makeText(this@syncDeviceToken, getString(R.string.msg_device_updated), Toast.LENGTH_SHORT).show()
+                if (showToast) {
+                    Toast.makeText(this@postDeviceRegistration, getString(R.string.msg_device_updated), Toast.LENGTH_SHORT).show()
+                }
             } else {
                 binding.tvFcmStatus.text = getString(R.string.fcm_status_registered_off)
-                binding.tvFcmStatus.setTextColor(ContextCompat.getColor(this@syncDeviceToken, R.color.text_secondary))
-                Toast.makeText(this@syncDeviceToken, getString(R.string.msg_device_sent), Toast.LENGTH_SHORT).show()
+                binding.tvFcmStatus.setTextColor(ContextCompat.getColor(this@postDeviceRegistration, R.color.text_secondary))
+                if (showToast) {
+                    Toast.makeText(this@postDeviceRegistration, getString(R.string.msg_device_sent), Toast.LENGTH_SHORT).show()
+                }
             }
         }.onFailure {
             binding.tvFcmStatus.text = getString(R.string.fcm_status_sync_failed)
-            binding.tvFcmStatus.setTextColor(ContextCompat.getColor(this@syncDeviceToken, R.color.hangup_red))
-            Toast.makeText(this@syncDeviceToken, getString(R.string.err_sync, it.message), Toast.LENGTH_SHORT).show()
+            binding.tvFcmStatus.setTextColor(ContextCompat.getColor(this@postDeviceRegistration, R.color.hangup_red))
+            if (showToast) {
+                Toast.makeText(this@postDeviceRegistration, getString(R.string.err_sync, it.message), Toast.LENGTH_SHORT).show()
+            }
         }
     }
 }

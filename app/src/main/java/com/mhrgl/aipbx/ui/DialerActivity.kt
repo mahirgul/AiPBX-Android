@@ -40,6 +40,7 @@ import com.mhrgl.aipbx.model.ChatUploadResponse
 import com.mhrgl.aipbx.model.ConnectionStatus
 import com.mhrgl.aipbx.model.ContactItem
 import com.mhrgl.aipbx.model.parseChatCallMeta
+import com.mhrgl.aipbx.service.FcmHelper
 import com.mhrgl.aipbx.service.PbxForegroundService
 import kotlinx.coroutines.launch
 
@@ -51,6 +52,11 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
 
     internal var pbxService: PbxForegroundService? = null
     private var isBound = false
+    private val fcmStatusListener: () -> Unit = {
+        if (!isFinishing && !isDestroyed) {
+            updateFcmStatusUI()
+        }
+    }
 
     internal lateinit var historyAdapter: CallHistoryAdapter
     internal lateinit var contactsAdapter: ContactsAdapter
@@ -270,6 +276,8 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
 
     override fun onStart() {
         super.onStart()
+        FcmHelper.addStatusListener(fcmStatusListener)
+        updateFcmStatusUI()
         val intent = Intent(this, PbxForegroundService::class.java)
         bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
     }
@@ -278,6 +286,7 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
         super.onResume()
         ChatWebSocketManager.instance.addListener(this)
         updateFullScreenCallButton()
+        updateFcmStatusUI()
         refreshVoicemailBadge()
 
         if (currentTab == Tab.HISTORY) {
@@ -329,6 +338,7 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
 
     override fun onStop() {
         super.onStop()
+        FcmHelper.removeStatusListener(fcmStatusListener)
         if (isBound) {
             pbxService?.unregisterListener(this)
             unbindService(serviceConnection)
@@ -531,6 +541,7 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
                 binding.layoutFeatures.visibility = View.VISIBLE
                 binding.ivTabFeatures.setColorFilter(colorActive)
                 binding.tvTabFeatures.setTextColor(colorActive)
+                updateFcmStatusUI()
             }
         }
 

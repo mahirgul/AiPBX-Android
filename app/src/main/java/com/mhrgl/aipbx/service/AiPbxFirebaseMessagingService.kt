@@ -21,6 +21,7 @@ class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
         if (prefs.pushConfig?.let { it.enabled && it.provider == "fcm" } != true) return
         val session = prefs.sessionSnapshot() ?: return
         prefs.fcmToken = token
+        FcmHelper.notifyStatusChanged()
         FcmHelper.sendTokenToServer(this, token, session)
     }
 
