@@ -541,8 +541,10 @@ class SipWebRtcEngine(private val context: Context) {
 
         @JavascriptInterface
         fun onCallConfirmed() {
-            currentCallStatus = CallStatus.ACTIVE
-            handler.post { listener?.onCallStatusChanged(CallStatus.ACTIVE) }
+            if (currentCallStatus != CallStatus.ACTIVE) {
+                currentCallStatus = CallStatus.ACTIVE
+                handler.post { listener?.onCallStatusChanged(CallStatus.ACTIVE) }
+            }
         }
 
         @JavascriptInterface

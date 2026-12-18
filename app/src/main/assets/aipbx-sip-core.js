@@ -264,8 +264,40 @@ function cleanupMedia(session) {
     log("Media cleanup finished.");
 }
 
+var boundPeerConnections = typeof WeakSet === 'function' ? new WeakSet() : null;
+
+function bindRemoteAudioTrack(track, stream) {
+    var remoteAudio = document.getElementById('remoteAudio');
+    if (!remoteAudio || !track) return;
+    var current = remoteAudio.srcObject;
+    if (current && current.getAudioTracks) {
+        var existingTracks = current.getAudioTracks();
+        if (existingTracks.length === 1 && existingTracks[0] === track && track.readyState !== 'ended') {
+            return;
+        }
+    }
+    remoteAudio.srcObject = stream || new MediaStream([track]);
+    remoteAudio.muted = false;
+    remoteAudio.volume = 1.0;
+    remoteAudio.play().then(function() {
+        log("Remote audio playing successfully");
+        if (window.AndroidBridge && window.AndroidBridge.onRemoteAudioPlaying) {
+            window.AndroidBridge.onRemoteAudioPlaying();
+        }
+    }).catch(function(err) {
+        log("Audio play error: " + err);
+    });
+}
+
 function attachPeerConnectionHandlers(pc) {
     if (!pc) return;
+    if (boundPeerConnections) {
+        if (boundPeerConnections.has(pc)) return;
+        boundPeerConnections.add(pc);
+    } else {
+        if (pc._aipbxHandlersBound) return;
+        pc._aipbxHandlersBound = true;
+    }
     log("Attaching peerconnection handlers to RTCPeerConnection");
     capIceGathering(pc);
 
@@ -299,20 +331,7 @@ function attachPeerConnectionHandlers(pc) {
             receivers.forEach(function(r) {
                 if (r.track && r.track.kind === 'audio') {
                     log("Found existing remote audio track on receiver: " + r.track.id);
-                    var remoteAudio = document.getElementById('remoteAudio');
-                    if (remoteAudio) {
-                        remoteAudio.srcObject = new MediaStream([r.track]);
-                        remoteAudio.muted = false;
-                        remoteAudio.volume = 1.0;
-                        remoteAudio.play().then(function() {
-                            log("Existing track playing successfully");
-                            if (window.AndroidBridge && window.AndroidBridge.onRemoteAudioPlaying) {
-                                window.AndroidBridge.onRemoteAudioPlaying();
-                            }
-                        }).catch(function(e) {
-                            log("Existing track play error: " + e);
-                        });
-                    }
+                    bindRemoteAudioTrack(r.track, null);
                 }
             });
         }
@@ -327,24 +346,8 @@ function attachPeerConnectionHandlers(pc) {
             return;
         }
         log("Received remote audio track: " + event.track.kind + " (enabled=" + event.track.enabled + ", readyState=" + event.track.readyState + ")");
-        var remoteAudio = document.getElementById('remoteAudio');
-        if (remoteAudio) {
-            if (event.streams && event.streams[0]) {
-                remoteAudio.srcObject = event.streams[0];
-            } else {
-                remoteAudio.srcObject = new MediaStream([event.track]);
-            }
-            remoteAudio.muted = false;
-            remoteAudio.volume = 1.0;
-            remoteAudio.play().then(function() {
-                log("Remote audio playing successfully");
-                if (window.AndroidBridge && window.AndroidBridge.onRemoteAudioPlaying) {
-                    window.AndroidBridge.onRemoteAudioPlaying();
-                }
-            }).catch(function(err) {
-                log("Audio play error: " + err);
-            });
-        }
+        var stream = (event.streams && event.streams[0]) ? event.streams[0] : null;
+        bindRemoteAudioTrack(event.track, stream);
     });
 }
 

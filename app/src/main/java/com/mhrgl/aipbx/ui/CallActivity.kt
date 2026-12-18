@@ -257,19 +257,25 @@ class CallActivity : BaseActivity(), SipEngineListener {
 
     private fun applyAudioRouting(speakerOn: Boolean) {
         try {
-            audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (audioManager.mode != AudioManager.MODE_IN_COMMUNICATION) {
+                audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 if (speakerOn) {
                     val speakerDevice = audioManager.availableCommunicationDevices.firstOrNull {
                         it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                     }
                     if (speakerDevice != null) {
-                        audioManager.setCommunicationDevice(speakerDevice)
-                    } else {
+                        if (audioManager.communicationDevice?.id != speakerDevice.id) {
+                            audioManager.setCommunicationDevice(speakerDevice)
+                        }
+                    } else if (audioManager.communicationDevice != null) {
                         audioManager.clearCommunicationDevice()
                     }
                     @Suppress("DEPRECATION")
-                    audioManager.isSpeakerphoneOn = true
+                    if (!audioManager.isSpeakerphoneOn) {
+                        audioManager.isSpeakerphoneOn = true
+                    }
                 } else {
                     val available = audioManager.availableCommunicationDevices
                     // Explicit priority order (N1):
@@ -290,13 +296,17 @@ class CallActivity : BaseActivity(), SipEngineListener {
                     }
 
                     if (targetDevice != null) {
-                        Log.d("CallActivity", "Selected communication device: type=${targetDevice.type} name=${targetDevice.productName}")
-                        audioManager.setCommunicationDevice(targetDevice)
-                    } else {
+                        if (audioManager.communicationDevice?.id != targetDevice.id) {
+                            Log.d("CallActivity", "Selected communication device: type=${targetDevice.type} name=${targetDevice.productName}")
+                            audioManager.setCommunicationDevice(targetDevice)
+                        }
+                    } else if (audioManager.communicationDevice != null) {
                         audioManager.clearCommunicationDevice()
                     }
                     @Suppress("DEPRECATION")
-                    audioManager.isSpeakerphoneOn = false
+                    if (audioManager.isSpeakerphoneOn) {
+                        audioManager.isSpeakerphoneOn = false
+                    }
                 }
             } else {
                 if (speakerOn) {
