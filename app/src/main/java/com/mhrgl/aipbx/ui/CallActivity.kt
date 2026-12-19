@@ -27,6 +27,7 @@ import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -64,17 +65,65 @@ class CallActivity : BaseActivity(), SipEngineListener {
     private var audioFocusRequest: AudioFocusRequest? = null
     private var toneGenerator: ToneGenerator? = null
 
+    private var isActivityStarted = false
+    private var setupRoute = SetupRoute(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+    private val manualOutput = ManualOutput()
+    private val outputHandler = Handler(Looper.getMainLooper())
+    private var verifyRunnable: Runnable? = null
+    private var removeCommunicationListener: (() -> Unit)? = null
+    private var finishRunnable: Runnable? = null
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun observeCommunicationDevice() {
+        val listener = AudioManager.OnCommunicationDeviceChangedListener { device ->
+            if (!isActivityStarted || isFinishing || isDestroyed) return@OnCommunicationDeviceChangedListener
+            val current = readOutput() ?: device
+            val currentType = current?.type
+            val activeSpeaker = currentType?.let { it == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            if (manualOutput.observe(activeSpeaker)) {
+                cancelVerifyRunnable()
+            }
+            if (callCanRoute()) {
+                renderOutput(current)
+            }
+            if (isSpeakerOn) return@OnCommunicationDeviceChangedListener
+            val status = pbxService?.engine?.currentCallStatus
+            // Treat early pre-bind startup as connecting so unsolicited speaker switches
+            // in the first milliseconds are still caught before AAudio opens output.
+            val connecting = !isBound || status == CallStatus.CONNECTING || status == CallStatus.RINGING_OUTGOING
+            if (connecting && currentType == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER &&
+                setupRoute.waitForPrivateRoute(isSpeakerOn, true) && isRingbackPlaying
+            ) {
+                stopRingback()
+                ringbackPending = true
+            }
+            if (ringbackPending && connecting && currentType != null &&
+                currentType != AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+            ) {
+                startRingback()
+            }
+            if (currentType == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER && connecting &&
+                setupRoute.restoreIfNeeded(connecting, readOutput()?.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+            ) {
+                // Re-evaluate priorities so a newly connected headset is respected.
+                applyAudioRouting(false)
+            }
+        }
+        audioManager.addOnCommunicationDeviceChangedListener(mainExecutor, listener)
+        removeCommunicationListener = { audioManager.removeOnCommunicationDeviceChangedListener(listener) }
+    }
+
     private val audioDeviceCallback = object : AudioDeviceCallback() {
         override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
             Log.d("CallActivity", "Audio devices added, re-evaluating routing")
-            if (!isSpeakerOn) {
+            if (callCanRoute() && !isSpeakerOn) {
                 applyAudioRouting(false)
             }
         }
 
         override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
             Log.d("CallActivity", "Audio devices removed, re-evaluating routing")
-            if (!isSpeakerOn) {
+            if (callCanRoute() && !isSpeakerOn) {
                 applyAudioRouting(false)
             }
         }
@@ -92,6 +141,9 @@ class CallActivity : BaseActivity(), SipEngineListener {
                 binding.tvCallerName.text = engine.activeCallerName.ifEmpty { getString(R.string.call_from_pbx) }
                 updateCallStateUI(engine.currentCallStatus)
                 if (engine.isVideoActive) enterVideoMode()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && callCanRoute()) {
+                    renderOutput(readOutput())
+                }
             }
         }
 
@@ -123,7 +175,10 @@ class CallActivity : BaseActivity(), SipEngineListener {
             )
         }
 
-        audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        // WebView is constructed with applicationContext (SipWebRtcEngine.initWebView).
+        // Sharing applicationContext here keeps CallActivity and Chromium on the same
+        // AudioManager client binder in AudioDeviceBroker (Android 12+).
+        audioManager = applicationContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         volumeControlStream = AudioManager.STREAM_VOICE_CALL
 
         try {
@@ -141,21 +196,61 @@ class CallActivity : BaseActivity(), SipEngineListener {
             )
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { observeCommunicationDevice() }
+        }
         audioManager.registerAudioDeviceCallback(audioDeviceCallback, null)
 
         setupControls()
         setupDtmfKeypad()
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val hadPendingFinish = finishRunnable != null
+        cancelPendingFinish()
+        val status = pbxService?.engine?.currentCallStatus
+        if (hadPendingFinish || status == CallStatus.CONNECTING) {
+            stopOutputChecks()
+            setupRoute = SetupRoute(Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
+            isMuted = false
+            isSpeakerOn = false
+            isHold = false
+            ringbackPending = false
+            updateButtonState(binding.ivMute, false)
+            updateButtonState(binding.ivSpeaker, false)
+            updateButtonState(binding.ivHold, false)
+            if (isActivityStarted) requestCallAudioFocus()
+        }
+        pbxService?.engine?.let { engine ->
+            binding.tvCallerName.text = engine.activeCallerName.ifEmpty { getString(R.string.call_from_pbx) }
+            updateCallStateUI(engine.currentCallStatus)
+            if (engine.isVideoActive) enterVideoMode() else if (hadPendingFinish) exitVideoMode()
+        }
+    }
+
     private var isRingbackPlaying = false
+    private var ringbackPending = false
 
     private fun startRingback() {
-        // Plays only while an outgoing call connects/rings; never during a call or for an incoming call
-        val status = pbxService?.engine?.currentCallStatus
-        if (status == CallStatus.ACTIVE || status == CallStatus.RINGING_INCOMING || status == CallStatus.ENDED || status == CallStatus.IDLE) {
+        // Play local ringback only when an outgoing call received SIP 180 Ringing
+        // without remote early media; never during CONNECTING, ACTIVE, or incoming calls.
+        val engine = pbxService?.engine ?: return
+        if (engine.currentCallStatus != CallStatus.RINGING_OUTGOING || !engine.localRingbackAllowed) {
+            stopRingback()
             return
         }
         if (isRingbackPlaying) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val route = readOutput()
+            if (!isSpeakerOn && (route == null || route.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)) {
+                // Defer only the locally generated tone while the private route is not yet active.
+                ringbackPending = true
+                return
+            }
+        }
+        ringbackPending = false
         isRingbackPlaying = true
         try {
             toneGenerator?.startTone(ToneGenerator.TONE_SUP_RINGTONE)
@@ -166,6 +261,7 @@ class CallActivity : BaseActivity(), SipEngineListener {
     }
 
     private fun stopRingback() {
+        ringbackPending = false
         if (!isRingbackPlaying) return
         isRingbackPlaying = false
         try {
@@ -178,11 +274,14 @@ class CallActivity : BaseActivity(), SipEngineListener {
 
     override fun onStart() {
         super.onStart()
+        isActivityStarted = true
         requestCallAudioFocus()
         bindService(Intent(this, PbxForegroundService::class.java), serviceConnection, Context.BIND_AUTO_CREATE)
     }
 
     override fun onStop() {
+        isActivityStarted = false
+        stopOutputChecks()
         super.onStop()
         stopRingback()
         // The engine's WebView must not stay in a window that is going away.
@@ -221,8 +320,9 @@ class CallActivity : BaseActivity(), SipEngineListener {
                 )
             }
 
-            // The audio route is applied RIGHT AFTER audio focus is granted (default is always the EARPIECE)
-            applyAudioRouting(false)
+            // The audio route is applied RIGHT AFTER audio focus is granted
+            // (default is earpiece/headset, while preserving speaker across PiP/onStart).
+            applyAudioRouting(isSpeakerOn, atFocus = true)
         } catch (e: Exception) {
             Log.e("CallActivity", "Error requesting audio focus", e)
         }
@@ -240,22 +340,143 @@ class CallActivity : BaseActivity(), SipEngineListener {
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 audioManager.clearCommunicationDevice()
+            } else {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = false
             }
-            @Suppress("DEPRECATION")
-            audioManager.isSpeakerphoneOn = false
             audioManager.mode = AudioManager.MODE_NORMAL
         } catch (e: Exception) {
             Log.e("CallActivity", "Error abandoning audio focus", e)
         }
     }
 
-    private fun setSpeakerphone(on: Boolean) {
-        isSpeakerOn = on
-        applyAudioRouting(on)
-        updateButtonState(binding.ivSpeaker, isSpeakerOn)
+    private fun callCanRoute(): Boolean {
+        if (!isActivityStarted || isFinishing || isDestroyed) return false
+        val status = pbxService?.engine?.currentCallStatus ?: return true
+        return status == CallStatus.CONNECTING ||
+            status == CallStatus.RINGING_OUTGOING ||
+            status == CallStatus.ACTIVE
     }
 
-    private fun applyAudioRouting(speakerOn: Boolean) {
+    private fun cancelVerifyRunnable() {
+        verifyRunnable?.let { outputHandler.removeCallbacks(it) }
+        verifyRunnable = null
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun scheduleVerifyOutput(ticket: Long, delayMs: Long) {
+        cancelVerifyRunnable()
+        val runnable = Runnable {
+            verifyRunnable = null
+            verifyOutput(ticket)
+        }
+        verifyRunnable = runnable
+        outputHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun stopOutputChecks() {
+        cancelVerifyRunnable()
+        manualOutput.cancel()
+    }
+
+    private fun cancelPendingFinish() {
+        finishRunnable?.let { timerHandler.removeCallbacks(it) }
+        finishRunnable = null
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun readOutput(): AudioDeviceInfo? = runCatching {
+        audioManager.communicationDevice
+    }.getOrNull()
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun findPreferredPrivateDevice(): AudioDeviceInfo? {
+        val available = runCatching { audioManager.availableCommunicationDevices }.getOrDefault(emptyList())
+        // Explicit priority order (N1):
+        // 1. Bluetooth headsets
+        return available.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        } ?:
+        // 2. Wired / USB headsets
+        available.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+        } ?:
+        // 3. Built-in earpiece
+        available.firstOrNull {
+            it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun renderOutput(device: AudioDeviceInfo?) {
+        val type = device?.type ?: return
+        val speaker = type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+        // Keep the button responsive while a manual switch is in flight; once settled
+        // (or if verification fails), reflect Android's observed communication device.
+        if (manualOutput.speaker == null) {
+            isSpeakerOn = speaker
+            updateButtonState(binding.ivSpeaker, speaker)
+        }
+        setProximity(type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    private fun verifyOutput(ticket: Long) {
+        if (ticket != manualOutput.revision) return
+        if (!callCanRoute()) {
+            stopOutputChecks()
+            return
+        }
+        val selected = readOutput()
+        val speaker = selected?.let { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+        val preferredPrivate = findPreferredPrivateDevice()
+        val privateAvailable = preferredPrivate != null
+        val bluetoothTarget = preferredPrivate?.let {
+            it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+        } == true
+        val action = manualOutput.check(ticket, speaker, privateAvailable, bluetoothTarget)
+        renderOutput(selected)
+        when (action) {
+            ManualOutput.Action.WAIT_BLUETOOTH -> {
+                scheduleVerifyOutput(ticket, 1500L)
+            }
+            ManualOutput.Action.RETRY_PRIVATE -> {
+                // Never force speaker on. Re-evaluate headsets in case one was just connected.
+                runCatching { audioManager.clearCommunicationDevice() }
+                applyAudioRouting(false, manual = true)
+                scheduleVerifyOutput(ticket, 1100L)
+            }
+            ManualOutput.Action.MATCH, ManualOutput.Action.FAILED -> {
+                if (speaker == false && ringbackPending) startRingback()
+            }
+            ManualOutput.Action.IGNORE -> Unit
+        }
+    }
+
+    private fun setSpeakerphone(on: Boolean) {
+        setupRoute.stop()
+        isSpeakerOn = on
+        updateButtonState(binding.ivSpeaker, isSpeakerOn)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            stopOutputChecks()
+            val ticket = manualOutput.begin(on)
+            if (!on && isRingbackPlaying) {
+                stopRingback()
+                ringbackPending = true
+            }
+            applyAudioRouting(on, manual = true)
+            scheduleVerifyOutput(ticket, 1100L)
+            if (on && ringbackPending) startRingback()
+        } else {
+            applyAudioRouting(on)
+            if (ringbackPending) startRingback()
+        }
+    }
+
+    private fun applyAudioRouting(speakerOn: Boolean, atFocus: Boolean = false, manual: Boolean = false) {
         try {
             if (audioManager.mode != AudioManager.MODE_IN_COMMUNICATION) {
                 audioManager.mode = AudioManager.MODE_IN_COMMUNICATION
@@ -266,46 +487,22 @@ class CallActivity : BaseActivity(), SipEngineListener {
                         it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
                     }
                     if (speakerDevice != null) {
-                        if (audioManager.communicationDevice?.id != speakerDevice.id) {
+                        if (manual || audioManager.communicationDevice?.id != speakerDevice.id) {
                             audioManager.setCommunicationDevice(speakerDevice)
                         }
                     } else if (audioManager.communicationDevice != null) {
                         audioManager.clearCommunicationDevice()
                     }
-                    @Suppress("DEPRECATION")
-                    if (!audioManager.isSpeakerphoneOn) {
-                        audioManager.isSpeakerphoneOn = true
-                    }
                 } else {
-                    val available = audioManager.availableCommunicationDevices
-                    // Explicit priority order (N1):
-                    // 1. Bluetooth headsets
-                    val targetDevice = available.firstOrNull {
-                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET ||
-                        it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-                    } ?:
-                    // 2. Wired headsets
-                    available.firstOrNull {
-                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
-                        it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
-                        it.type == AudioDeviceInfo.TYPE_USB_HEADSET
-                    } ?:
-                    // 3. Built-in earpiece
-                    available.firstOrNull {
-                        it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-                    }
-
+                    val targetDevice = findPreferredPrivateDevice()
                     if (targetDevice != null) {
-                        if (audioManager.communicationDevice?.id != targetDevice.id) {
+                        val pin = setupRoute.shouldPin(atFocus, targetDevice.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)
+                        if (manual || pin || audioManager.communicationDevice?.id != targetDevice.id) {
                             Log.d("CallActivity", "Selected communication device: type=${targetDevice.type} name=${targetDevice.productName}")
                             audioManager.setCommunicationDevice(targetDevice)
                         }
                     } else if (audioManager.communicationDevice != null) {
                         audioManager.clearCommunicationDevice()
-                    }
-                    @Suppress("DEPRECATION")
-                    if (audioManager.isSpeakerphoneOn) {
-                        audioManager.isSpeakerphoneOn = false
                     }
                 }
             } else {
@@ -338,19 +535,25 @@ class CallActivity : BaseActivity(), SipEngineListener {
             }
         } catch (e: Exception) {
             Log.e("CallActivity", "Error applying audio route (speaker=$speakerOn)", e)
-            @Suppress("DEPRECATION")
-            audioManager.isSpeakerphoneOn = speakerOn
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                @Suppress("DEPRECATION")
+                audioManager.isSpeakerphoneOn = speakerOn
+            }
         }
 
-        // Proximity sensor check: the screen goes dark only on the earpiece.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (callCanRoute()) renderOutput(readOutput())
+            return
+        }
+
+        // Proximity sensor check (API < 31): the screen goes dark only on the earpiece.
         // On the speaker or a Bluetooth/wired headset the screen must stay on.
-        val isUsingBuiltinEarpiece = !speakerOn && if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            audioManager.communicationDevice?.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-        } else {
-            @Suppress("DEPRECATION")
-            !audioManager.isBluetoothScoOn && !audioManager.isWiredHeadsetOn
-        }
+        @Suppress("DEPRECATION")
+        val isUsingBuiltinEarpiece = !speakerOn && !audioManager.isBluetoothScoOn && !audioManager.isWiredHeadsetOn
+        setProximity(isUsingBuiltinEarpiece)
+    }
 
+    private fun setProximity(isUsingBuiltinEarpiece: Boolean) {
         if (isUsingBuiltinEarpiece) {
             // Safety timeout: even if release() is missed on an error path, the lock must not stay forever.
             proximityWakeLock?.let { if (!it.isHeld) it.acquire(4 * 60 * 60 * 1000L) }
@@ -558,8 +761,10 @@ class CallActivity : BaseActivity(), SipEngineListener {
                 startRingback()
             }
             CallStatus.ACTIVE -> {
+                cancelPendingFinish()
+                setupRoute.stop()
                 stopRingback()
-                applyAudioRouting(isSpeakerOn)
+                if (manualOutput.speaker == null) applyAudioRouting(isSpeakerOn)
                 if (isHold) {
                     binding.tvCallState.text = getString(R.string.call_on_hold)
                 } else {
@@ -568,14 +773,24 @@ class CallActivity : BaseActivity(), SipEngineListener {
                 startCallTimer()
             }
             CallStatus.ON_HOLD -> {
+                stopOutputChecks()
                 stopRingback()
                 binding.tvCallState.text = getString(R.string.call_on_hold)
             }
             CallStatus.ENDED, CallStatus.IDLE -> {
+                stopOutputChecks()
+                setupRoute.stop()
                 stopRingback()
                 binding.tvCallState.text = getString(R.string.call_ended)
                 stopCallTimer()
-                Handler(Looper.getMainLooper()).postDelayed({ finish() }, 1000)
+                if (finishRunnable == null) {
+                    val runnable = Runnable {
+                        finishRunnable = null
+                        finish()
+                    }
+                    finishRunnable = runnable
+                    timerHandler.postDelayed(runnable, 1000)
+                }
             }
             else -> {}
         }
@@ -663,6 +878,11 @@ class CallActivity : BaseActivity(), SipEngineListener {
     }
 
     override fun onDestroy() {
+        cancelPendingFinish()
+        stopOutputChecks()
+        setupRoute.stop()
+        removeCommunicationListener?.let { runCatching { it() } }
+        removeCommunicationListener = null
         if (isVideoMode) pbxService?.engine?.detachVideoView(binding.videoContainer)
         super.onDestroy()
         stopRingback()
@@ -674,9 +894,7 @@ class CallActivity : BaseActivity(), SipEngineListener {
         } catch (e: Exception) {
             Log.w("CallActivity", "Error unregistering audio device callback", e)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            audioManager.clearCommunicationDevice()
-        } else {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             @Suppress("DEPRECATION")
             if (audioManager.isBluetoothScoOn) {
                 audioManager.isBluetoothScoOn = false

@@ -635,9 +635,61 @@ function bindSessionEvents(session) {
         log("JsSIP setremotedescriptionfailed: " + err);
     });
 
+    // Check whether a provisional SDP offers an active remote-to-local audio stream
+    // (port > 0 and direction sendrecv or sendonly; ignore rejected port-0, inactive, or recvonly).
+    function hasActiveRemoteAudioSdp(sdp) {
+        if (!sdp || typeof sdp !== 'string') return false;
+        var lines = sdp.split(/\r?\n/);
+        var sessionDirection = 'sendrecv';
+        var inAudio = false;
+        var audioActive = false;
+        var audioDirection = null;
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i].trim();
+            if (line.indexOf('m=') === 0) {
+                if (inAudio && audioActive) {
+                    var dir = audioDirection || sessionDirection;
+                    if (dir === 'sendrecv' || dir === 'sendonly') return true;
+                }
+                inAudio = false;
+                audioActive = false;
+                audioDirection = null;
+                var m = /^m=audio\s+(\d+)\b/i.exec(line);
+                if (m) {
+                    inAudio = true;
+                    audioActive = parseInt(m[1], 10) > 0;
+                }
+                continue;
+            }
+            if (line === 'a=sendrecv' || line === 'a=sendonly' || line === 'a=recvonly' || line === 'a=inactive') {
+                var d = line.slice(2);
+                if (inAudio) audioDirection = d;
+                else sessionDirection = d;
+            }
+        }
+        if (inAudio && audioActive) {
+            var finalDir = audioDirection || sessionDirection;
+            if (finalDir === 'sendrecv' || finalDir === 'sendonly') return true;
+        }
+        return false;
+    }
+
+    // Preserve progress notifications. Do not synthesize a second ringback over early media.
+    var remoteOfferedMedia = false;
+    var receivedRinging = false;
     session.on('progress', function(e) {
         log("Call progress: " + (e.originator || ""));
-        if (window.AndroidBridge) window.AndroidBridge.onCallProgress();
+        if (e.originator === 'remote' && e.response) {
+            if (e.response.status_code === 180) receivedRinging = true;
+            if (hasActiveRemoteAudioSdp(e.response.body)) remoteOfferedMedia = true;
+        }
+        if (window.AndroidBridge) {
+            if (window.AndroidBridge.onProgressWithRingback) {
+                window.AndroidBridge.onProgressWithRingback(receivedRinging && !remoteOfferedMedia);
+            } else {
+                window.AndroidBridge.onCallProgress();
+            }
+        }
         if (session.connection) attachPeerConnectionHandlers(session.connection);
     });
 

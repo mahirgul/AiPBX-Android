@@ -53,6 +53,9 @@ class SipWebRtcEngine(private val context: Context) {
     private var lastRegisterAction: (() -> Unit)? = null
 
     @Volatile
+    var localRingbackAllowed: Boolean = false
+        private set
+    @Volatile
     var currentCallStatus: CallStatus = CallStatus.IDLE
         private set
     @Volatile
@@ -301,6 +304,7 @@ class SipWebRtcEngine(private val context: Context) {
     ) {
         activeCallerName = if (!displayName.isNullOrEmpty()) displayName else targetNumber
         activeCallerNumber = targetNumber
+        localRingbackAllowed = false
         currentCallStatus = CallStatus.CONNECTING
         listener?.onCallStatusChanged(CallStatus.CONNECTING)
 
@@ -314,6 +318,7 @@ class SipWebRtcEngine(private val context: Context) {
     }
 
     fun answerCall(video: VideoLimits? = null) {
+        localRingbackAllowed = false
         handler.post {
             webView?.evaluateJavascript("answerCall(${video?.toJs() ?: "null"});", null)
         }
@@ -391,6 +396,7 @@ class SipWebRtcEngine(private val context: Context) {
     }
 
     fun hangupCall() {
+        localRingbackAllowed = false
         handler.post {
             webView?.evaluateJavascript("hangupCall();", null)
         }
@@ -399,6 +405,7 @@ class SipWebRtcEngine(private val context: Context) {
     }
 
     fun rejectCall() {
+        localRingbackAllowed = false
         handler.post {
             webView?.evaluateJavascript("rejectCall();", null)
         }
@@ -524,6 +531,7 @@ class SipWebRtcEngine(private val context: Context) {
         fun onIncomingCall(callerName: String, callerNumber: String) {
             activeCallerName = callerName
             activeCallerNumber = callerNumber
+            localRingbackAllowed = false
             currentCallStatus = CallStatus.RINGING_INCOMING
             handler.post {
                 listener?.onCallStatusChanged(CallStatus.RINGING_INCOMING)
@@ -532,10 +540,18 @@ class SipWebRtcEngine(private val context: Context) {
         }
 
         @JavascriptInterface
-        fun onCallProgress() {
-            if (currentCallStatus != CallStatus.RINGING_INCOMING) {
+        fun onCallProgress() = onProgressWithRingback(true)
+
+        @JavascriptInterface
+        fun onProgressWithRingback(localTone: Boolean) {
+            if (currentCallStatus == CallStatus.CONNECTING || currentCallStatus == CallStatus.RINGING_OUTGOING) {
+                localRingbackAllowed = localTone
                 currentCallStatus = CallStatus.RINGING_OUTGOING
-                handler.post { listener?.onCallStatusChanged(CallStatus.RINGING_OUTGOING) }
+                handler.post {
+                    if (currentCallStatus == CallStatus.RINGING_OUTGOING) {
+                        listener?.onCallStatusChanged(CallStatus.RINGING_OUTGOING)
+                    }
+                }
             }
         }
 
@@ -559,6 +575,7 @@ class SipWebRtcEngine(private val context: Context) {
         @JavascriptInterface
         fun onCallEnded(cause: String) {
             Log.d(TAG, "Call ended with cause: $cause")
+            localRingbackAllowed = false
             currentCallStatus = CallStatus.ENDED
             handler.post {
                 listener?.onCallStatusChanged(CallStatus.ENDED)
