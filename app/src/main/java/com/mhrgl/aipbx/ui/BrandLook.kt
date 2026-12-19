@@ -12,6 +12,8 @@ import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.ApiClient
 import com.mhrgl.aipbx.data.AppPreferences
 import com.mhrgl.aipbx.model.ServerInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -28,20 +30,21 @@ object BrandLook {
     private const val FILE_DARK = "brand_logo_dark.png"
 
     /** Keeps what [info] says; returns true when a logo or the colour changed. */
-    suspend fun update(context: Context, prefs: AppPreferences, api: ApiClient, info: ServerInfo): Boolean {
-        val color = info.brandColor.orEmpty().takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) }.orEmpty()
-        var changed = color != prefs.brandColor
-        prefs.brandColor = color
-        prefs.brandLogoStyle = if (info.logoStyle == "wide") "wide" else "square"
-        val base = prefs.serverUrl.trim().trimEnd('/')
+    suspend fun update(context: Context, prefs: AppPreferences, api: ApiClient, info: ServerInfo): Boolean =
+        withContext(Dispatchers.IO) {
+            val color = info.brandColor.orEmpty().takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) }.orEmpty()
+            var changed = color != prefs.brandColor
+            prefs.brandColor = color
+            prefs.brandLogoStyle = if (info.logoStyle == "wide") "wide" else "square"
+            val base = prefs.serverUrl.trim().trimEnd('/')
 
-        val light = fetch(api, base, listOfNotNull(info.logoUrl, info.faviconUrl), File(context.filesDir, FILE), prefs.brandLogoSource)
-        if (light != null) { prefs.brandLogoSource = light; changed = true }
-        // The dark-theme logo only stands for the company's own logo, never for the favicon.
-        val dark = fetch(api, base, listOfNotNull(info.logoUrlDark), File(context.filesDir, FILE_DARK), prefs.brandLogoDarkSource)
-        if (dark != null) { prefs.brandLogoDarkSource = dark; changed = true }
-        return changed
-    }
+            val light = fetch(api, base, listOfNotNull(info.logoUrl, info.faviconUrl), File(context.filesDir, FILE), prefs.brandLogoSource)
+            if (light != null) { prefs.brandLogoSource = light; changed = true }
+            // The dark-theme logo only stands for the company's own logo, never for the favicon.
+            val dark = fetch(api, base, listOfNotNull(info.logoUrlDark), File(context.filesDir, FILE_DARK), prefs.brandLogoDarkSource)
+            if (dark != null) { prefs.brandLogoDarkSource = dark; changed = true }
+            changed
+        }
 
     /**
      * Saves the first logo of [paths] that Android can show into [target].

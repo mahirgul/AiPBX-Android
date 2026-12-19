@@ -1,25 +1,10 @@
-# Add project specific ProGuard rules here.
--keepclassmembers class * {
-    @android.webkit.JavascriptInterface <methods>;
-}
--keep class com.mhrgl.aipbx.model.** { *; }
--keep class com.mhrgl.aipbx.engine.SipWebRtcEngine$AndroidBridge { *; }
--keepclassmembers enum * { *; }
-
-# Gson rules
--keepattributes Signature
--keepattributes *Annotation*
--dontwarn sun.misc.**
--keep class com.google.gson.** { *; }
--keep class * implements com.google.gson.TypeAdapterFactory
--keep class * implements com.google.gson.JsonSerializer
--keep class * implements com.google.gson.JsonDeserializer
-
-# OkHttp rules
--dontwarn okhttp3.**
--dontwarn okio.**
--dontwarn javax.annotation.**
--keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
-
-# Coroutines rules
--dontwarn kotlinx.coroutines.**
+# App-specific R8 keep rules.
+#
+# AGP 9 (optimization { enable = true }) automatically supplies default rules for
+# @JavascriptInterface methods, Parcelable CREATORs, enums, Views, and Android
+# components via AAPT2. Gson 2.13+, OkHttp 4.12+, Kotlinx Coroutines, AndroidX,
+# and Firebase Messaging all ship their own consumer keep rules (Gson retains
+# referenced @SerializedName fields and generic signatures in R8 full mode).
+#
+# Add only narrow, class-specific rules here if a future feature uses direct
+# reflection not already covered by annotations or library consumer rules.
