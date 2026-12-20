@@ -465,4 +465,8 @@
     <string name="battery_guide_asus_title">ASUS Akku-Einstellungen</string>
     <string name="battery_guide_asus_msg">Auf ASUS-Geräten:\n\n1. Erlauben Sie AiPBX in den \'Geräteeinstellungen\' (Auto-Start-Manager).\n2. Wählen Sie unter \'App-Info\' -&gt; \'Akku\' die Option \'Uneingeschränkt\'.</string>
     <string name="battery_guide_android14_msg">Damit Sie bei ausgeschaltetem Bildschirm keine Anrufe verpassen:\n\n1. Tippen Sie auf \'Jetzt erlauben\', falls eingeschränkt.\n2. Oder öffnen Sie \'App-Info\' -&gt; \'Akkunutzung der App\', tippen Sie direkt auf den Text \'Hintergrundnutzung zulassen\' und wählen Sie \'Uneingeschränkt\'.</string>
+    <string name="pref_stay_connected_title">Immer verbunden bleiben</string>
+    <string name="pref_stay_connected_desc_on">Hält SIP mit einer dauerhaften Benachrichtigung im Hintergrund aktiv für sofortiges Klingeln.</string>
+    <string name="pref_stay_connected_desc_push">Akkuschonender Modus: blendet die dauerhafte Benachrichtigung im Hintergrund aus und wacht bei Anrufen per FCM auf.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Immer aktiv, da FCM-Push auf diesem Server oder Gerät nicht aktiviert ist.</string>
 </resources>

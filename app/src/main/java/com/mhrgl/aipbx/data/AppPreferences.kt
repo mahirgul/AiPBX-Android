@@ -353,6 +353,23 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         get() = prefs.getBoolean(KEY_SEND_PLUS_PREFIX, true)
         set(value) = prefs.edit().putBoolean(KEY_SEND_PLUS_PREFIX, value).apply()
 
+    /**
+     * True (default): keep PbxForegroundService connected 24/7 (instant ringing, persistent notification).
+     * False: battery-friendly Push-to-Wake mode when FCM is active (hides notification in background).
+     */
+    var stayConnected: Boolean
+        get() = if (prefs.contains(KEY_STAY_CONNECTED)) {
+            prefs.getBoolean(KEY_STAY_CONNECTED, true)
+        } else {
+            appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_STAY_CONNECTED, true)
+        }
+        set(value) {
+            prefs.edit().putBoolean(KEY_STAY_CONNECTED, value).apply()
+            appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putBoolean(KEY_STAY_CONNECTED, value).apply()
+        }
+
     var lastResurrectionTimestamp: Long
         get() = prefs.getLong(KEY_LAST_RESURRECTION_TS, 0L)
         set(value) = prefs.edit().putLong(KEY_LAST_RESURRECTION_TS, value).apply()
@@ -508,6 +525,7 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         private const val KEY_VIDEO_FPS = "video_fps"
         private const val KEY_CHAT_CALLS_ENABLED = "chat_calls_enabled"
         private const val KEY_SEND_PLUS_PREFIX = "send_plus_prefix"
+        private const val KEY_STAY_CONNECTED = "stay_connected"
 
         private const val OLD_PREFS_NAME = "ai_pbx_prefs"
         private const val SECURE_PREFS_NAME = "ai_pbx_secure_prefs"

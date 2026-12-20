@@ -30,6 +30,7 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.mhrgl.aipbx.AiPbxApp
 import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.ApiClient
 import com.mhrgl.aipbx.data.AppPreferences
@@ -78,6 +79,70 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
     private var currentReconnectDelayMs = INITIAL_RECONNECT_DELAY_MS
     /** elapsedRealtime since when the engine is not registered (0 = registered). */
     private var notRegisteredSinceMs = 0L
+
+    // Push-to-Wake idle sleep management (active only when user opts out of stayConnected AND FCM is ready)
+    private var stoppingForPushSleep = false
+    private var fcmWakeUntilMs = 0L
+    private val sleepHandler = Handler(Looper.getMainLooper())
+    private val sleepRunnable = Runnable { attemptPushSleep() }
+    private val fcmStatusListener: () -> Unit = {
+        sleepHandler.post { handleBackgroundModeChanged() }
+    }
+
+    private fun isPushWakeModeActive(): Boolean =
+        BackgroundModePolicy.shouldUsePushWakeMode(prefs)
+
+    private fun scheduleBackgroundSleepIfNeeded() {
+        sleepHandler.removeCallbacks(sleepRunnable)
+        if (!isPushWakeModeActive()) return
+        if (AiPbxApp.isInForeground) return
+        if (BackgroundModePolicy.isCallBusy(engine.currentCallStatus)) return
+        val delayMs = BackgroundModePolicy.nextSleepCheckDelayMs(SystemClock.elapsedRealtime(), fcmWakeUntilMs)
+        Log.d(TAG, "Push-to-Wake: scheduling idle sleep check in ${delayMs / 1000}s")
+        sleepHandler.postDelayed(sleepRunnable, delayMs)
+    }
+
+    private fun attemptPushSleep() {
+        val now = SystemClock.elapsedRealtime()
+        val pushWake = isPushWakeModeActive()
+        if (!BackgroundModePolicy.canSleepNow(pushWake, AiPbxApp.isInForeground, engine.currentCallStatus, now, fcmWakeUntilMs)) {
+            if (pushWake && !AiPbxApp.isInForeground && !BackgroundModePolicy.isCallBusy(engine.currentCallStatus)) {
+                scheduleBackgroundSleepIfNeeded()
+            }
+            return
+        }
+        Log.i(TAG, "Push-to-Wake: idle in background with FCM active; stopping foreground service.")
+        stoppingForPushSleep = true
+        ResurrectionReceiver.cancel(this)
+        ChatWebSocketManager.instance.disconnect()
+        stopSelf()
+    }
+
+    private fun handleForegroundChanged(inForeground: Boolean) {
+        if (inForeground) {
+            sleepHandler.removeCallbacks(sleepRunnable)
+            if (prefs.isLoggedIn) {
+                if (engine.currentConnectionStatus == ConnectionStatus.DISCONNECTED) {
+                    connectSip()
+                }
+                connectChatWs()
+            }
+        } else {
+            scheduleBackgroundSleepIfNeeded()
+        }
+    }
+
+    private fun handleBackgroundModeChanged() {
+        if (isPushWakeModeActive()) {
+            ResurrectionReceiver.cancel(this)
+            scheduleBackgroundSleepIfNeeded()
+        } else {
+            sleepHandler.removeCallbacks(sleepRunnable)
+            if (prefs.isLoggedIn) {
+                ResurrectionReceiver.schedule(this, WATCHDOG_INTERVAL_MS)
+            }
+        }
+    }
 
     // Native Doze/Sleep watchdog: refreshes the SIP registration every 2 minutes (M1, M2, M14)
     private val watchdogHandler = Handler(Looper.getMainLooper())
@@ -194,6 +259,8 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
     override fun onCreate() {
         super.onCreate()
         isServiceRunning = true
+        activeInstance = this
+        stoppingForPushSleep = false
         prefs = AppPreferences.getInstance(this)
         engine = SipWebRtcEngine(this)
         engine.listener = this
@@ -201,6 +268,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         createNotificationChannels()
 
         // Initialize FCM if configured on server (runtime dynamic)
+        FcmHelper.addStatusListener(fcmStatusListener)
         FcmHelper.initIfConfigured(this)
 
         // Acquire WakeLock to survive Screen-Off
@@ -293,8 +361,13 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         // Start the periodic native watchdog (every 2 minutes) (M1, M2)
         watchdogHandler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS)
 
-        // Set the AlarmManager watchdog that survives Doze and revives the service (§4.3)
-        ResurrectionReceiver.schedule(this, WATCHDOG_INTERVAL_MS)
+        // Set the AlarmManager watchdog only in Always-Connected mode; Push-to-Wake relies on FCM.
+        if (isPushWakeModeActive()) {
+            ResurrectionReceiver.cancel(this)
+            scheduleBackgroundSleepIfNeeded()
+        } else {
+            ResurrectionReceiver.schedule(this, WATCHDOG_INTERVAL_MS)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -346,6 +419,17 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
                 cancelIncomingCallNotification()
                 engine.rejectCall()
             }
+            ACTION_FCM_WAKE -> {
+                Log.i(TAG, "onStartCommand: ACTION_FCM_WAKE received (holding wake window for ${BackgroundModePolicy.FCM_WAKE_HOLD_MS / 1000}s)")
+                fcmWakeUntilMs = SystemClock.elapsedRealtime() + BackgroundModePolicy.FCM_WAKE_HOLD_MS
+                sleepHandler.removeCallbacks(sleepRunnable)
+                if (engine.isEngineReady && engine.currentConnectionStatus == ConnectionStatus.CONNECTED) {
+                    engine.reRegister(force = true)
+                } else {
+                    connectSip()
+                }
+                scheduleBackgroundSleepIfNeeded()
+            }
             ACTION_RECONNECT -> {
                 connectSip()
             }
@@ -354,7 +438,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
                 runWatchdogCheck()
             }
         }
-        return START_STICKY
+        return if (isPushWakeModeActive()) START_NOT_STICKY else START_STICKY
     }
 
     fun connectSip() {
@@ -446,6 +530,11 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
             stopRinging()
             cancelIncomingCallNotification()
         }
+        if (BackgroundModePolicy.isCallBusy(status)) {
+            sleepHandler.removeCallbacks(sleepRunnable)
+        } else {
+            scheduleBackgroundSleepIfNeeded()
+        }
         updateServiceNotification(engine.currentConnectionStatus, status)
         listeners.forEach { it.onCallStatusChanged(status) }
     }
@@ -455,6 +544,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
     }
 
     override fun onIncomingCall(callerName: String, callerNumber: String) {
+        sleepHandler.removeCallbacks(sleepRunnable)
         val cleanNumber = callerNumber.replace(Regex("-(mob-webrtc|webrtc|sip)$"), "")
         val cleanName = if (callerName == callerNumber) cleanNumber else callerName.replace(Regex("-(mob-webrtc|webrtc|sip)$"), "")
 
@@ -893,22 +983,31 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        Log.w(TAG, "onTaskRemoved: App removed from recent tasks. Scheduling quick resurrection alarm...")
-        if (prefs.isLoggedIn) {
+        if (prefs.isLoggedIn && !isPushWakeModeActive()) {
+            Log.w(TAG, "onTaskRemoved: App removed from recent tasks. Scheduling quick resurrection alarm...")
             // If the user swiped the app away from recents, revive the service within 3 s
             ResurrectionReceiver.schedule(this, 3000L)
+        } else if (isPushWakeModeActive()) {
+            Log.i(TAG, "onTaskRemoved in Push-to-Wake mode: skipping resurrection; FCM will wake incoming calls.")
+            ResurrectionReceiver.cancel(this)
+            scheduleBackgroundSleepIfNeeded()
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        if (activeInstance === this) {
+            activeInstance = null
+        }
         isServiceRunning = false
-        if (prefs.isLoggedIn) {
+        sleepHandler.removeCallbacks(sleepRunnable)
+        if (prefs.isLoggedIn && !stoppingForPushSleep && !isPushWakeModeActive()) {
             Log.w(TAG, "PbxForegroundService destroyed while logged in. Scheduling resurrection in 5s...")
             ResurrectionReceiver.schedule(this, 5000L)
         } else {
             ResurrectionReceiver.cancel(this)
         }
+        FcmHelper.removeStatusListener(fcmStatusListener)
         ChatWebSocketManager.instance.removeListener(this)
         serviceScope.cancel()
         watchdogHandler.removeCallbacks(watchdogRunnable)
@@ -934,6 +1033,19 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         var isServiceRunning: Boolean = false
             private set
 
+        @Volatile
+        private var activeInstance: PbxForegroundService? = null
+
+        fun onAppForegroundChanged(inForeground: Boolean) {
+            val svc = activeInstance ?: return
+            svc.sleepHandler.post { svc.handleForegroundChanged(inForeground) }
+        }
+
+        fun onBackgroundModeChanged() {
+            val svc = activeInstance ?: return
+            svc.sleepHandler.post { svc.handleBackgroundModeChanged() }
+        }
+
         const val WATCHDOG_INTERVAL_MS = 120_000L // 2 minutes (M1, M2 keepalive & recovery)
         /** Not registered for longer than this while CONNECTING: the watchdog connects again. */
         const val CONNECTING_TIMEOUT_MS = 45_000L
@@ -953,6 +1065,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         const val ACTION_ANSWER_VIDEO = "com.mhrgl.aipbx.ACTION_ANSWER_VIDEO"
         const val ACTION_DECLINE = "com.mhrgl.aipbx.ACTION_DECLINE"
         const val ACTION_RECONNECT = "com.mhrgl.aipbx.ACTION_RECONNECT"
+        const val ACTION_FCM_WAKE = "com.mhrgl.aipbx.ACTION_FCM_WAKE"
         const val ACTION_WATCHDOG = "com.mhrgl.aipbx.ACTION_WATCHDOG"
 
         fun start(context: Context) {

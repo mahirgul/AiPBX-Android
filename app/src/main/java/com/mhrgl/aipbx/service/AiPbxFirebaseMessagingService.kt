@@ -46,7 +46,7 @@ class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
                 Log.i(TAG, "Waking up PbxForegroundService for incoming call...")
 
                 // Ensure foreground service is running and reconnects SIP to receive the incoming INVITE
-                PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_RECONNECT)
+                PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_FCM_WAKE)
             }
             "voicemail" -> {
                 VoicemailNotifications.show(
@@ -105,8 +105,12 @@ class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
                 )
             }
             else -> {
-                Log.d(TAG, "Unknown push action: $action, ensuring service is alive")
-                PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_WATCHDOG)
+                if (!BackgroundModePolicy.shouldUsePushWakeMode(prefs)) {
+                    Log.d(TAG, "Unknown push action: $action, ensuring service is alive")
+                    PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_WATCHDOG)
+                } else {
+                    Log.d(TAG, "Unknown push action: $action ignored in Push-to-Wake mode")
+                }
             }
         }
     }

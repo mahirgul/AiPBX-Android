@@ -13,7 +13,9 @@ import com.mhrgl.aipbx.BuildConfig
 import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.AuthSession
 import com.mhrgl.aipbx.engine.VideoLimits
+import com.mhrgl.aipbx.service.BackgroundModePolicy
 import com.mhrgl.aipbx.service.FcmHelper
+import com.mhrgl.aipbx.service.PbxForegroundService
 import com.mhrgl.aipbx.util.AppLogManager
 import com.mhrgl.aipbx.util.FullScreenCallPrompt
 import com.mhrgl.aipbx.util.L10n
@@ -62,6 +64,17 @@ internal fun DialerActivity.setupFeaturesTab() {
     binding.switchSendPlusPrefix.setOnCheckedChangeListener { _, isChecked ->
         prefs.sendPlusPrefix = isChecked
     }
+
+    // 3.2 Stay Always Connected vs. Battery-Friendly FCM Push-to-Wake Switch
+    binding.switchStayConnected.setOnCheckedChangeListener { _, isChecked ->
+        if (!BackgroundModePolicy.isPushWakeAvailable(prefs)) return@setOnCheckedChangeListener
+        if (prefs.stayConnected != isChecked) {
+            prefs.stayConnected = isChecked
+            updateStayConnectedUI()
+            PbxForegroundService.onBackgroundModeChanged()
+        }
+    }
+    updateStayConnectedUI()
 
     // 4. Save the forwarding settings
     binding.btnSaveForward.setOnClickListener {
@@ -182,6 +195,23 @@ internal fun DialerActivity.updateFcmStatusUI() {
         binding.tvFcmStatus.text = getString(R.string.fcm_status_local)
         binding.tvFcmStatus.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
     }
+    updateStayConnectedUI()
+}
+
+internal fun DialerActivity.updateStayConnectedUI() {
+    val pushAvailable = BackgroundModePolicy.isPushWakeAvailable(prefs)
+    val effectiveStayConnected = !pushAvailable || prefs.stayConnected
+    binding.switchStayConnected.isEnabled = pushAvailable
+    if (binding.switchStayConnected.isChecked != effectiveStayConnected) {
+        binding.switchStayConnected.isChecked = effectiveStayConnected
+    }
+    binding.tvStayConnectedDesc.text = getString(
+        when {
+            !pushAvailable -> R.string.pref_stay_connected_desc_no_fcm
+            prefs.stayConnected -> R.string.pref_stay_connected_desc_on
+            else -> R.string.pref_stay_connected_desc_push
+        }
+    )
 }
 
 internal fun DialerActivity.updateHeaderBadges() {

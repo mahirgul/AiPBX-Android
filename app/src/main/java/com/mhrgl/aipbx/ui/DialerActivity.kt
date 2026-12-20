@@ -39,6 +39,7 @@ import com.mhrgl.aipbx.model.ChatUploadResponse
 import com.mhrgl.aipbx.model.ConnectionStatus
 import com.mhrgl.aipbx.model.ContactItem
 import com.mhrgl.aipbx.model.parseChatCallMeta
+import com.mhrgl.aipbx.service.BackgroundModePolicy
 import com.mhrgl.aipbx.service.FcmHelper
 import com.mhrgl.aipbx.service.PbxForegroundService
 import kotlinx.coroutines.launch
@@ -277,6 +278,9 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
         super.onStart()
         FcmHelper.addStatusListener(fcmStatusListener)
         updateFcmStatusUI()
+        if (prefs.isLoggedIn && !PbxForegroundService.isServiceRunning) {
+            PbxForegroundService.start(this)
+        }
         val intent = Intent(this, PbxForegroundService::class.java)
         bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)
     }
@@ -311,10 +315,11 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
 
         val sleptInBackground = prefs.hasSleepingWarning
         prefs.hasSleepingWarning = false
-        // At most once a week, and never once the app is exempt from battery optimisation.
+        // At most once a week, never once exempt or when Push-to-Wake intentionally sleeps the service.
         val exempt = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this)
+        val pushWake = BackgroundModePolicy.shouldUsePushWakeMode(prefs)
         val now = System.currentTimeMillis()
-        if (sleptInBackground && !exempt && now - prefs.sleepingWarningShownAt > 7 * 24 * 3600 * 1000L) {
+        if (sleptInBackground && !exempt && !pushWake && now - prefs.sleepingWarningShownAt > 7 * 24 * 3600 * 1000L) {
             prefs.sleepingWarningShownAt = now
             AlertDialog.Builder(this)
                 .setTitle(getString(R.string.bg_restricted_title))

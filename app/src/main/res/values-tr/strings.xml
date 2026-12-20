@@ -465,4 +465,8 @@
     <string name="battery_guide_asus_title">ASUS Pil Ayarları</string>
     <string name="battery_guide_asus_msg">ASUS cihazlarda:\n\n1. \'Cihaz ayarları\' (Otomatik Başlatma Yöneticisi) içinden AiPBX\'e izin verin.\n2. \'Uygulama bilgileri\' -&gt; \'Pil\' menüsünden \'Kısıtlanmamış\' seçin.</string>
     <string name="battery_guide_android14_msg">Ekran kapalıyken çağrı kaçırmamak için:\n\n1. Kısıtlıysa \'Şimdi izin ver\'e dokunun.\n2. Alternatif olarak \'Uygulama bilgileri\' -&gt; \'Uygulama pil kullanımı\' ekranında \'Arka plan kullanımına izin ver\' yazısının üzerine dokunup \'Kısıtlanmamış\' seçeneğini seçin.</string>
+    <string name="pref_stay_connected_title">Sürekli bağlı kal</string>
+    <string name="pref_stay_connected_desc_on">Anında çalma için arka planda sürekli bağlı kalır (kalıcı bildirim görünür).</string>
+    <string name="pref_stay_connected_desc_push">Pil dostu mod: arka planda kalıcı bildirim gizlenir, çağrı gelince FCM ile uyanır.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Bu sunucuda veya cihazda FCM bildirimi aktif olmadığı için sürekli bağlı kalır.</string>
 </resources>

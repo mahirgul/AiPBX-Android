@@ -16,8 +16,17 @@ class BootReceiver : BroadcastReceiver() {
                 try {
                     val prefs = AppPreferences.getInstance(context)
                     if (prefs.isLoggedIn) {
-                        Log.d("BootReceiver", "User is logged in, starting PbxForegroundService...")
-                        PbxForegroundService.start(context)
+                        FcmHelper.initIfConfigured(context)
+                        if (BackgroundModePolicy.shouldAutoStartServiceInBackground(
+                                isLoggedIn = true,
+                                pushWakeActive = BackgroundModePolicy.shouldUsePushWakeMode(prefs)
+                            )
+                        ) {
+                            Log.d("BootReceiver", "User is logged in (Always-Connected), starting PbxForegroundService...")
+                            PbxForegroundService.start(context)
+                        } else {
+                            Log.d("BootReceiver", "Push-to-Wake mode active after boot; waiting for FCM or app launch.")
+                        }
                     }
                 } catch (e: Exception) {
                     Log.e("BootReceiver", "Error in boot receiver background task", e)

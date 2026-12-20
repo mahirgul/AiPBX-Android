@@ -465,4 +465,8 @@
     <string name="battery_guide_asus_title">Ajustes de batería de ASUS</string>
     <string name="battery_guide_asus_msg">En dispositivos ASUS:\n\n1. Abra \'Ajustes del dispositivo\' (Administrador de inicio automático) y permita AiPBX.\n2. En \'Info. de la app\' -&gt; \'Batería\', seleccione \'Sin restricciones\'.</string>
     <string name="battery_guide_android14_msg">Para no perder llamadas con la pantalla apagada:\n\n1. Toque \'Permitir ahora\' si está restringida.\n2. O abra \'Info. de la app\' -&gt; \'Uso de batería de la aplicación\', toque directamente sobre el texto \'Permitir uso en segundo plano\' y seleccione \'Sin restricciones\'.</string>
+    <string name="pref_stay_connected_title">Mantener siempre conectado</string>
+    <string name="pref_stay_connected_desc_on">Mantiene SIP activo en segundo plano con una notificación permanente para sonar al instante.</string>
+    <string name="pref_stay_connected_desc_push">Modo ahorro de batería: oculta la notificación permanente en segundo plano y despierta por FCM al recibir llamadas.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Siempre activo porque las notificaciones FCM no están habilitadas en este servidor o dispositivo.</string>
 </resources>

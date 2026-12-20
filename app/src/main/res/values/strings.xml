@@ -467,4 +467,8 @@
     <string name="battery_guide_asus_title">ASUS Battery Settings</string>
     <string name="battery_guide_asus_msg">On ASUS devices:\n\n1. Open \'Device settings\' (Auto-start Manager) and allow AiPBX.\n2. In \'App info\' -&gt; \'Battery\', select \'Unrestricted\'.</string>
     <string name="battery_guide_android14_msg">To avoid missing calls while the screen is off:\n\n1. Tap \'Allow now\' if restricted.\n2. Or open \'App info\' -&gt; \'App battery usage\', tap directly on the text \'Allow background usage\', and choose \'Unrestricted\'.</string>
+    <string name="pref_stay_connected_title">Keep always connected</string>
+    <string name="pref_stay_connected_desc_on">Keeps SIP active in the background with a persistent notification for instant ringing.</string>
+    <string name="pref_stay_connected_desc_push">Battery-friendly mode: hides the persistent notification in the background and wakes via FCM on incoming calls.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Always active because FCM push is not enabled on this server or device.</string>
 </resources>

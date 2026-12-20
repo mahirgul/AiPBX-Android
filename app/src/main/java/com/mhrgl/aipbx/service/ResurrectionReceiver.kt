@@ -15,8 +15,8 @@ class ResurrectionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = AppPreferences.getInstance(context)
-        if (!prefs.isLoggedIn) {
-            Log.d(TAG, "User not logged in, cancelling resurrection alarms.")
+        if (!prefs.isLoggedIn || BackgroundModePolicy.shouldUsePushWakeMode(prefs)) {
+            Log.d(TAG, "Logged out or Push-to-Wake active, cancelling resurrection alarms.")
             cancel(context)
             return
         }
@@ -65,7 +65,10 @@ class ResurrectionReceiver : BroadcastReceiver() {
 
         fun schedule(context: Context, delayMs: Long = RESURRECTION_INTERVAL_MS) {
             val prefs = AppPreferences.getInstance(context)
-            if (!prefs.isLoggedIn) return
+            if (!prefs.isLoggedIn || BackgroundModePolicy.shouldUsePushWakeMode(prefs)) {
+                cancel(context)
+                return
+            }
 
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
             val intent = Intent(context, ResurrectionReceiver::class.java).apply {

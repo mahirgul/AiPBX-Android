@@ -7,6 +7,8 @@ import com.mhrgl.aipbx.data.ChatWebSocketManager
 import android.util.Log
 import com.mhrgl.aipbx.data.ApiClient
 import com.mhrgl.aipbx.data.AppPreferences
+import com.mhrgl.aipbx.service.BackgroundModePolicy
+import com.mhrgl.aipbx.service.FcmHelper
 import com.mhrgl.aipbx.service.PbxForegroundService
 import com.mhrgl.aipbx.service.SessionExpiry
 import com.mhrgl.aipbx.util.L10n
@@ -26,12 +28,31 @@ class AiPbxApp : Application() {
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {
-                if (startedActivities++ == 0) ChatWebSocketManager.instance.setActive(true)
+                val becameForeground = startedActivities++ == 0
                 isInForeground = startedActivities > 0
+                if (becameForeground) {
+                    ChatWebSocketManager.instance.setActive(true)
+                    try {
+                        val prefs = AppPreferences.getInstance(this@AiPbxApp)
+                        if (prefs.isLoggedIn) {
+                            if (PbxForegroundService.isServiceRunning) {
+                                PbxForegroundService.onAppForegroundChanged(true)
+                            } else {
+                                PbxForegroundService.start(this@AiPbxApp)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.w("AiPbxApp", "Could not notify service of foreground transition", e)
+                    }
+                }
             }
             override fun onActivityStopped(activity: Activity) {
-                if (startedActivities > 0 && --startedActivities == 0) ChatWebSocketManager.instance.setActive(false)
+                val becameBackground = startedActivities > 0 && --startedActivities == 0
                 isInForeground = startedActivities > 0
+                if (becameBackground) {
+                    ChatWebSocketManager.instance.setActive(false)
+                    PbxForegroundService.onAppForegroundChanged(false)
+                }
             }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             override fun onActivityResumed(activity: Activity) {}
@@ -60,11 +81,19 @@ class AiPbxApp : Application() {
             defaultHandler?.uncaughtException(thread, throwable)
         }
 
-        // Only attempt to start service if logged in, safely wrapped
+        // Only auto-start foreground service on process creation in Always-Connected mode;
+        // in Battery-Friendly Push-to-Wake mode, foreground activities and incoming_call FCM wake it.
         try {
             val prefs = AppPreferences.getInstance(this)
             if (prefs.isLoggedIn) {
-                PbxForegroundService.start(this)
+                FcmHelper.initIfConfigured(this)
+                if (BackgroundModePolicy.shouldAutoStartServiceInBackground(
+                        isLoggedIn = true,
+                        pushWakeActive = BackgroundModePolicy.shouldUsePushWakeMode(prefs)
+                    )
+                ) {
+                    PbxForegroundService.start(this)
+                }
             }
         } catch (e: Exception) {
             Log.e("AiPbxApp", "Service start error in onCreate", e)
