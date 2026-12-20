@@ -40,4 +40,4 @@ print_github_secrets.sh
 secrets/
 
 # Local agent skills directory
-skills/
+/skills/
