@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Pronto</string>
     <string name="agent_tab_title">Agente</string>
     <string name="agent_title">Agente de call center</string>
+    <string name="battery_status_restricted">Bateria: restrita — toque para permitir</string>
+    <string name="battery_status_unrestricted">Bateria: sem restrições</string>
+    <string name="battery_status_unrestricted_oem">Bateria: sem restrições (verifique as definições do dispositivo)</string>
+    <string name="battery_dialog_status_ok">Estado da bateria Android: Sem restrições ✓</string>
+    <string name="battery_dialog_status_restricted">Estado da bateria Android: Restrita — chamadas recebidas podem ser perdidas com o ecrã desligado.</string>
+    <string name="battery_btn_allow_now">Permitir agora</string>
+    <string name="battery_btn_device_settings">Definições do dispositivo</string>
+    <string name="battery_btn_app_info">Info da app</string>
+    <string name="battery_guide_xiaomi_title">Definições de bateria Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">A MIUI / HyperOS restringe apps VoIP em segundo plano mesmo após a permissão padrão do Android:\n\n1. Abra \'Definições do dispositivo\' e ative \'Início automático\' (Autostart) para o AiPBX.\n2. Abra \'Info da app\' -&gt; \'Poupança de bateria\' e selecione \'Sem restrições\'.\n3. Não feche o AiPBX das apps recentes se quiser toque instantâneo.</string>
+    <string name="battery_guide_huawei_title">Definições de bateria Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">A EMUI / MagicOS pode parar apps em segundo plano quando o ecrã se desliga:\n\n1. Abra \'Definições do dispositivo\' (Início de apps) e procure o AiPBX.\n2. DESATIVE \'Gerir automaticamente\'.\n3. Ative as três opções: \'Início automático\', \'Início secundário\' e \'Executar em segundo plano\'.</string>
+    <string name="battery_guide_oppo_title">Definições de bateria Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">A ColorOS / OxygenOS aplica limites extra de energia em segundo plano:\n\n1. Toque em \'Permitir agora\' se estiver restrita.\n2. Abra \'Info da app\' -&gt; \'Utilização da bateria\' e ative \'Permitir atividade em segundo plano\' e \'Permitir início automático\'.</string>
+    <string name="battery_guide_vivo_title">Definições de bateria Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">A FuntouchOS / OriginOS para apps inativas:\n\n1. Toque em \'Permitir agora\' se estiver restrita.\n2. Abra \'Definições do dispositivo\' e permita \'Início automático\' / \'Alto consumo de energia em segundo plano\' para o AiPBX.\n3. Em \'Info da app\' -&gt; \'Bateria\', selecione \'Sem restrições\'.</string>
+    <string name="battery_guide_asus_title">Definições de bateria ASUS</string>
+    <string name="battery_guide_asus_msg">Em dispositivos ASUS:\n\n1. Abra \'Definições do dispositivo\' (Gestor de início automático) e permita o AiPBX.\n2. Em \'Info da app\' -&gt; \'Bateria\', selecione \'Sem restrições\'.</string>
+    <string name="battery_guide_android14_msg">Para não perder chamadas com o ecrã desligado:\n\n1. Toque em \'Permitir agora\' se estiver restrita.\n2. Ou abra \'Info da app\' -&gt; \'Utilização da bateria da app\', toque no texto \'Permitir utilização em segundo plano\' e escolha \'Sem restrições\'.</string>
+    <string name="pref_stay_connected_title">Manter sempre ligado</string>
+    <string name="pref_stay_connected_desc_on">Mantém o SIP ativo em segundo plano com uma notificação permanente para toque imediato.</string>
+    <string name="pref_stay_connected_desc_push">Modo amigo da bateria: oculta a notificação permanente em segundo plano e acorda via FCM ao receber chamadas.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Sempre ativo porque o push FCM não está ativado neste servidor ou dispositivo.</string>
 </resources>

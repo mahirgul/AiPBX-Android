@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Gereed</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Callcenter-agent</string>
+    <string name="battery_status_restricted">Batterij: beperkt — tik om toe te staan</string>
+    <string name="battery_status_unrestricted">Batterij: onbeperkt</string>
+    <string name="battery_status_unrestricted_oem">Batterij: onbeperkt (controleer apparaatinstellingen)</string>
+    <string name="battery_dialog_status_ok">Android-batterijstatus: Onbeperkt ✓</string>
+    <string name="battery_dialog_status_restricted">Android-batterijstatus: Beperkt — inkomende oproepen kunnen worden gemist wanneer het scherm uit is.</string>
+    <string name="battery_btn_allow_now">Nu toestaan</string>
+    <string name="battery_btn_device_settings">Apparaatinstellingen</string>
+    <string name="battery_btn_app_info">App-info</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO-batterijinstellingen</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS beperkt VoIP-apps op de achtergrond zelfs na de standaard Android-toestemming:\n\n1. Open \'Apparaatinstellingen\' en schakel \'Automatisch starten\' (Autostart) in voor AiPBX.\n2. Open \'App-info\' -&gt; \'Batterijbesparing\' en kies \'Geen beperkingen\'.\n3. Veeg AiPBX niet weg uit Recente apps als je directe oproepen wilt ontvangen.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor-batterijinstellingen</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS kan achtergrondapps stoppen wanneer het scherm uitgaat:\n\n1. Open \'Apparaatinstellingen\' (App-opstart) en zoek AiPBX.\n2. Schakel \'Automatisch beheren\' UIT.\n3. Schakel alle drie de opties in: \'Automatisch opstarten\', \'Secundair opstarten\' en \'Uitvoeren op achtergrond\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus-batterijinstellingen</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS past extra stroombeperkingen op de achtergrond toe:\n\n1. Tik op \'Nu toestaan\' indien beperkt.\n2. Open \'App-info\' -&gt; \'Batterijgebruik\' en schakel \'Achtergrondactiviteit toestaan\' en \'Automatisch opstarten toestaan\' in.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO-batterijinstellingen</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS stopt inactieve apps:\n\n1. Tik op \'Nu toestaan\' indien beperkt.\n2. Open \'Apparaatinstellingen\' en sta \'Automatisch starten\' / \'Hoog batterijverbruik op de achtergrond\' toe voor AiPBX.\n3. Kies in \'App-info\' -&gt; \'Batterij\' voor \'Onbeperkt\'.</string>
+    <string name="battery_guide_asus_title">ASUS-batterijinstellingen</string>
+    <string name="battery_guide_asus_msg">Op ASUS-apparaten:\n\n1. Open \'Apparaatinstellingen\' (Autostart-beheer) en sta AiPBX toe.\n2. Kies in \'App-info\' -&gt; \'Batterij\' voor \'Onbeperkt\'.</string>
+    <string name="battery_guide_android14_msg">Om geen oproepen te missen als het scherm uit is:\n\n1. Tik op \'Nu toestaan\' indien beperkt.\n2. Of open \'App-info\' -&gt; \'Batterijgebruik van app\', tik rechtstreeks op de tekst \'Achtergrondgebruik toestaan\' en kies \'Onbeperkt\'.</string>
+    <string name="pref_stay_connected_title">Altijd verbonden blijven</string>
+    <string name="pref_stay_connected_desc_on">Houdt SIP actief op de achtergrond met een permanente melding voor direct overgaan.</string>
+    <string name="pref_stay_connected_desc_push">Batterijvriendelijke modus: verbergt de permanente melding op de achtergrond en wordt gewekt via FCM bij inkomende oproepen.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Altijd actief omdat FCM-push niet is ingeschakeld op deze server of dit apparaat.</string>
 </resources>

@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Spreman</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Agent kol centra</string>
+    <string name="battery_status_restricted">Baterija: ograničeno — dodirnite da dozvolite</string>
+    <string name="battery_status_unrestricted">Baterija: bez ograničenja</string>
+    <string name="battery_status_unrestricted_oem">Baterija: bez ograničenja (proverite podešavanja uređaja)</string>
+    <string name="battery_dialog_status_ok">Status baterije na Androidu: Bez ograničenja ✓</string>
+    <string name="battery_dialog_status_restricted">Status baterije na Androidu: Ograničeno — dolazni pozivi mogu biti propušteni dok je ekran isključen.</string>
+    <string name="battery_btn_allow_now">Dozvoli sada</string>
+    <string name="battery_btn_device_settings">Podešavanja uređaja</string>
+    <string name="battery_btn_app_info">Informacije o aplikaciji</string>
+    <string name="battery_guide_xiaomi_title">Podešavanja baterije za Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS ograničava pozadinske VoIP aplikacije čak i posle standardne Android dozvole:\n\n1. Otvorite \'Podešavanja uređaja\' i omogućite \'Automatsko pokretanje\' (Autostart) za AiPBX.\n2. Otvorite \'Informacije o aplikaciji\' -&gt; \'Ušteda baterije\' i izaberite \'Bez ograničenja\'.\n3. Ne sklanjajte AiPBX iz Nedavnih aplikacija ako želite trenutno zvono.</string>
+    <string name="battery_guide_huawei_title">Podešavanja baterije za Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS može zaustaviti pozadinske aplikacije kada se ekran isključi:\n\n1. Otvorite \'Podešavanja uređaja\' (Pokretanje aplikacija) i pronađite AiPBX.\n2. ISKLJUČITE \'Upravljaj automatski\'.\n3. Uključite sva tri prekidača: \'Automatsko pokretanje\', \'Sekundarno pokretanje\' i \'Rad u pozadini\'.</string>
+    <string name="battery_guide_oppo_title">Podešavanja baterije za Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS primenjuje dodatna ograničenja potrošnje u pozadini:\n\n1. Dodirnite \'Dozvoli sada\' ako je ograničeno.\n2. Otvorite \'Informacije o aplikaciji\' -&gt; \'Potrošnja baterije\' i omogućite \'Dozvoli pozadinsku aktivnost\' i \'Dozvoli automatsko pokretanje\'.</string>
+    <string name="battery_guide_vivo_title">Podešavanja baterije za Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS zaustavlja neaktivne aplikacije:\n\n1. Dodirnite \'Dozvoli sada\' ako je ograničeno.\n2. Otvorite \'Podešavanja uređaja\' i dozvolite \'Automatsko pokretanje\' / \'Veliku pozadinsku potrošnju energije\' za AiPBX.\n3. U \'Informacije o aplikaciji\' -&gt; \'Baterija\' izaberite \'Bez ograničenja\'.</string>
+    <string name="battery_guide_asus_title">Podešavanja baterije za ASUS</string>
+    <string name="battery_guide_asus_msg">Na ASUS uređajima:\n\n1. Otvorite \'Podešavanja uređaja\' (Upravljač automatskog pokretanja) i dozvolite AiPBX.\n2. U \'Informacije o aplikaciji\' -&gt; \'Baterija\' izaberite \'Bez ograničenja\'.</string>
+    <string name="battery_guide_android14_msg">Da ne biste propustili pozive dok je ekran isključen:\n\n1. Dodirnite \'Dozvoli sada\' ako je ograničeno.\n2. Ili otvorite \'Informacije o aplikaciji\' -&gt; \'Potrošnja baterije aplikacije\', dodirnite tekst \'Dozvoli upotrebu u pozadini\' i izaberite \'Bez ograničenja\'.</string>
+    <string name="pref_stay_connected_title">Ostani uvek povezan</string>
+    <string name="pref_stay_connected_desc_on">Drži SIP aktivnim u pozadini uz stalno obaveštenje za trenutno zvonjenje.</string>
+    <string name="pref_stay_connected_desc_push">Režim uštede baterije: skriva stalno obaveštenje u pozadini i budi se putem FCM-a pri dolaznom pozivu.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Uvek aktivno jer FCM push nije omogućen na ovom serveru ili uređaju.</string>
 </resources>

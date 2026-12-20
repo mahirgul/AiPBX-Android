@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Pronto</string>
     <string name="agent_tab_title">Agente</string>
     <string name="agent_title">Agente call center</string>
+    <string name="battery_status_restricted">Batteria: limitata — tocca per consentire</string>
+    <string name="battery_status_unrestricted">Batteria: senza restrizioni</string>
+    <string name="battery_status_unrestricted_oem">Batteria: senza restrizioni (controlla le impostazioni del dispositivo)</string>
+    <string name="battery_dialog_status_ok">Stato batteria Android: Senza restrizioni ✓</string>
+    <string name="battery_dialog_status_restricted">Stato batteria Android: Limitata — le chiamate in arrivo potrebbero andare perse a schermo spento.</string>
+    <string name="battery_btn_allow_now">Consenti ora</string>
+    <string name="battery_btn_device_settings">Impostazioni dispositivo</string>
+    <string name="battery_btn_app_info">Info app</string>
+    <string name="battery_guide_xiaomi_title">Impostazioni batteria Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS limita le app VoIP in background anche dopo l\'autorizzazione standard di Android:\n\n1. Apri \'Impostazioni dispositivo\' e attiva \'Avvio automatico\' (Autostart) per AiPBX.\n2. Apri \'Info app\' -&gt; \'Risparmio energetico\' e seleziona \'Nessuna restrizione\'.\n3. Non chiudere AiPBX dalle App recenti se desideri squilli immediati.</string>
+    <string name="battery_guide_huawei_title">Impostazioni batteria Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS può interrompere le app in background quando lo schermo si spegne:\n\n1. Apri \'Impostazioni dispositivo\' (Avvio app) e trova AiPBX.\n2. DISATTIVA \'Gestisci automaticamente\'.\n3. Attiva tutte e tre le opzioni: \'Avvio automatico\', \'Avvio secondario\' ed \'Esecuzione in background\'.</string>
+    <string name="battery_guide_oppo_title">Impostazioni batteria Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS applica limiti energetici aggiuntivi in background:\n\n1. Tocca \'Consenti ora\' se limitata.\n2. Apri \'Info app\' -&gt; \'Utilizzo batteria\' e attiva \'Consenti attività in background\' e \'Consenti avvio automatico\'.</string>
+    <string name="battery_guide_vivo_title">Impostazioni batteria Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS arresta le app inattive:\n\n1. Tocca \'Consenti ora\' se limitata.\n2. Apri \'Impostazioni dispositivo\' e consenti \'Avvio automatico\' / \'Consumo energetico elevato in background\' per AiPBX.\n3. In \'Info app\' -&gt; \'Batteria\', seleziona \'Senza restrizioni\'.</string>
+    <string name="battery_guide_asus_title">Impostazioni batteria ASUS</string>
+    <string name="battery_guide_asus_msg">Sui dispositivi ASUS:\n\n1. Apri \'Impostazioni dispositivo\' (Gestione avvio automatico) e consenti AiPBX.\n2. In \'Info app\' -&gt; \'Batteria\', seleziona \'Senza restrizioni\'.</string>
+    <string name="battery_guide_android14_msg">Per non perdere chiamate a schermo spento:\n\n1. Tocca \'Consenti ora\' se limitata.\n2. Oppure apri \'Info app\' -&gt; \'Utilizzo batteria dell\'app\', tocca il testo \'Consenti utilizzo in background\' e scegli \'Senza restrizioni\'.</string>
+    <string name="pref_stay_connected_title">Resta sempre connesso</string>
+    <string name="pref_stay_connected_desc_on">Mantiene SIP attivo in background con una notifica persistente per uno squillo immediato.</string>
+    <string name="pref_stay_connected_desc_push">Modalità risparmio batteria: nasconde la notifica persistente in background e si attiva tramite FCM alle chiamate in arrivo.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Sempre attivo perché il push FCM non è abilitato su questo server o dispositivo.</string>
 </resources>

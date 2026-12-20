@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Klar</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Kundesenteragent</string>
+    <string name="battery_status_restricted">Batteri: begrenset — trykk for å tillate</string>
+    <string name="battery_status_unrestricted">Batteri: ubegrenset</string>
+    <string name="battery_status_unrestricted_oem">Batteri: ubegrenset (sjekk enhetsinnstillinger)</string>
+    <string name="battery_dialog_status_ok">Android-batteristatus: Ubegrenset ✓</string>
+    <string name="battery_dialog_status_restricted">Android-batteristatus: Begrenset — innkommende anrop kan gå tapt når skjermen er av.</string>
+    <string name="battery_btn_allow_now">Tillat nå</string>
+    <string name="battery_btn_device_settings">Enhetsinnstillinger</string>
+    <string name="battery_btn_app_info">Appinformasjon</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO-batteriinnstillinger</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS begrenser VoIP-apper i bakgrunnen selv etter standard Android-tillatelse:\n\n1. Åpne \'Enhetsinnstillinger\' og aktiver \'Autostart\' (Bakgrunnsautostart) for AiPBX.\n2. Åpne \'Appinformasjon\' -&gt; \'Batterisparing\' og velg \'Ingen begrensninger\'.\n3. Ikke sveip AiPBX bort fra Nylige apper hvis du vil ha umiddelbare anrop.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor-batteriinnstillinger</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS kan stoppe bakgrunnsapper når skjermen slås av:\n\n1. Åpne \'Enhetsinnstillinger\' (Appstart) og finn AiPBX.\n2. Slå AV \'Administrer automatisk\'.\n3. Aktiver alle tre bryterne: \'Automatisk start\', \'Sekundær start\' og \'Kjør i bakgrunnen\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus-batteriinnstillinger</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS bruker ekstra strømbegrensninger i bakgrunnen:\n\n1. Trykk på \'Tillat nå\' hvis begrenset.\n2. Åpne \'Appinformasjon\' -&gt; \'Batteribruk\' og aktiver \'Tillat bakgrunnsaktivitet\' og \'Tillat automatisk start\'.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO-batteriinnstillinger</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS stopper apper i hvilemodus:\n\n1. Trykk på \'Tillat nå\' hvis begrenset.\n2. Åpne \'Enhetsinnstillinger\' og tillat \'Autostart\' / \'Høyt strømforbruk i bakgrunnen\' for AiPBX.\n3. Under \'Appinformasjon\' -&gt; \'Batteri\', velg \'Ubegrenset\'.</string>
+    <string name="battery_guide_asus_title">ASUS-batteriinnstillinger</string>
+    <string name="battery_guide_asus_msg">På ASUS-enheter:\n\n1. Åpne \'Enhetsinnstillinger\' (Autostart-behandler) og tillat AiPBX.\n2. Under \'Appinformasjon\' -&gt; \'Batteri\', velg \'Ubegrenset\'.</string>
+    <string name="battery_guide_android14_msg">For å unngå tapte anrop når skjermen er av:\n\n1. Trykk på \'Tillat nå\' hvis begrenset.\n2. Eller åpne \'Appinformasjon\' -&gt; \'Appens batteribruk\', trykk direkte på teksten \'Tillat bakgrunnsbruk\', og velg \'Ubegrenset\'.</string>
+    <string name="pref_stay_connected_title">Hold alltid tilkoblet</string>
+    <string name="pref_stay_connected_desc_on">Holder SIP aktiv i bakgrunnen med et fast varsel for umiddelbar ringing.</string>
+    <string name="pref_stay_connected_desc_push">Batterivennlig modus: skjuler det faste varselet i bakgrunnen og vekkes via FCM ved innkommende anrop.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Alltid aktiv fordi FCM-push ikke er aktivert på denne serveren eller enheten.</string>
 </resources>

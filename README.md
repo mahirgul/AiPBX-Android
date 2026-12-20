@@ -41,11 +41,15 @@ is optional.
 - **Staying connected:** `service/PbxForegroundService.kt` keeps the engine connected in a
   foreground service. A watchdog (every 2 minutes, an `AlarmManager` alarm that also fires in Doze,
   `ResurrectionReceiver`) reconnects when the app has not been registered for 45 s and refreshes the
-  registration. Exempting the app from battery optimisation (`util/BatteryPrompt.kt`) makes this
-  reliable.
+  registration. `util/BatteryOptimizationHelper.kt` and `util/BatteryPrompt.kt` show live battery
+  exemption status, offer one-tap Android exemption, and provide manufacturer-specific guidance
+  (Samsung, Xiaomi/MIUI/HyperOS, Huawei/Honor, Oppo/Realme/OnePlus, Vivo/iQOO, ASUS, Android 14+).
 - **Push (optional):** with Firebase configured on the server (*System → Push*),
   `AiPbxFirebaseMessagingService` wakes the app for calls and messages when it is not connected.
-  Without it, the foreground service connection is the only path (the default).
+  In the **PBX** tab, users with FCM active can switch off **Keep always connected**
+  (`service/BackgroundModePolicy.kt`) for a battery-friendly Push-to-Wake mode that hides the
+  persistent notification while idle in the background and reconnects via FCM on incoming calls.
+  Without FCM, the foreground service connection stays active (the default).
 
 ## Build
 
@@ -134,7 +138,6 @@ AiPBX-Android/
 ├── app/src/test/                   # unit tests
 ├── bin/tls_audit.sh                # TLS bypass check
 ├── play-release-notes.json         # Play "What's new" text per version
-├── server_api/                     # old copy of the mobile API; the live one is web/api/mobile/
 └── *.py, *.png                     # Play store screenshots and graphics
 ```
 

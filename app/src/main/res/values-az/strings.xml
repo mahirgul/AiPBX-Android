@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Hazır</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Çağrı Mərkəzi Agenti</string>
+    <string name="battery_status_restricted">Batareya: məhdudlaşdırılıb — icazə vermək üçün toxunun</string>
+    <string name="battery_status_unrestricted">Batareya: məhdudiyyətsiz</string>
+    <string name="battery_status_unrestricted_oem">Batareya: məhdudiyyətsiz (cihaz ayarlarını yoxlayın)</string>
+    <string name="battery_dialog_status_ok">Android batareya vəziyyəti: Məhdudiyyətsiz ✓</string>
+    <string name="battery_dialog_status_restricted">Android batareya vəziyyəti: Məhdudlaşdırılıb — ekran bağlı olduqda gələn zənglər qaçırıla bilər.</string>
+    <string name="battery_btn_allow_now">İndi icazə ver</string>
+    <string name="battery_btn_device_settings">Cihaz ayarları</string>
+    <string name="battery_btn_app_info">Tətbiq məlumatı</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO Batareya Ayarları</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS standart Android icazəsindən sonra da arxa plan VoIP tətbiqlərini məhdudlaşdırır:\n\n1. \'Cihaz ayarları\' bölməsini açın və AiPBX üçün \'Avtomatik başlatma\' (Autostart) seçimini aktiv edin.\n2. \'Tətbiq məlumatı\' -&gt; \'Batareya qənaəti\' bölməsindən \'Məhdudiyyət yoxdur\' seçin.\n3. Zənglərin dərhal gəlməsi üçün AiPBX tətbiqini Son tətbiqlərdən sürüşdürüb bağlamayın.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor Batareya Ayarları</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS ekran söndükdə arxa plan tətbiqlərini dayandıra bilər:\n\n1. \'Cihaz ayarları\' (Tətbiq başlatma) bölməsini açın və AiPBX-i tapın.\n2. \'Avtomatik idarə et\' seçimini SÖNDÜRÜN.\n3. Üç açarın hamısını aktiv edin: \'Avtomatik başlatma\', \'İkincili başlatma\' və \'Arxa planda işlət\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus Batareya Ayarları</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS əlavə arxa plan enerji məhdudiyyətləri tətbiq edir:\n\n1. Məhdudlaşdırılıbsa \'İndi icazə ver\' düyməsinə toxunun.\n2. \'Tətbiq məlumatı\' -&gt; \'Batareya istifadəsi\' bölməsində \'Arxa plan fəaliyyətinə icazə ver\' və \'Avtomatik başlatmaya icazə ver\' seçimlərini aktiv edin.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO Batareya Ayarları</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS boşda qalan tətbiqləri dayandırır:\n\n1. Məhdudlaşdırılıbsa \'İndi icazə ver\' düyməsinə toxunun.\n2. \'Cihaz ayarları\' bölməsində AiPBX üçün \'Avtomatik başlatma\' / \'Yüksək arxa plan enerji sərfiyyatı\' icazəsini verin.\n3. \'Tətbiq məlumatı\' -&gt; \'Batareya\' bölməsindən \'Məhdudiyyətsiz\' seçin.</string>
+    <string name="battery_guide_asus_title">ASUS Batareya Ayarları</string>
+    <string name="battery_guide_asus_msg">ASUS cihazlarında:\n\n1. \'Cihaz ayarları\' (Avtomatik başlatma meneceri) bölməsində AiPBX-ə icazə verin.\n2. \'Tətbiq məlumatı\' -&gt; \'Batareya\' bölməsindən \'Məhdudiyyətsiz\' seçin.</string>
+    <string name="battery_guide_android14_msg">Ekran bağlı olduqda zəngləri qaçırmamaq üçün:\n\n1. Məhdudlaşdırılıbsa \'İndi icazə ver\' düyməsinə toxunun.\n2. Və ya \'Tətbiq məlumatı\' -&gt; \'Tətbiqin batareya istifadəsi\' bölməsini açın, \'Arxa planda istifadəyə icazə ver\' yazısına toxunun və \'Məhdudiyyətsiz\' seçin.</string>
+    <string name="pref_stay_connected_title">Həmişə bağlı qal</string>
+    <string name="pref_stay_connected_desc_on">Dərhal zəng çalması üçün daimi bildirişlə SIP bağlantısını arxa planda aktiv saxlayır.</string>
+    <string name="pref_stay_connected_desc_push">Batareya dostu rejim: arxa planda daimi bildirişi gizlədir və gələn zənglərdə FCM ilə oyanır.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Bu serverdə və ya cihazda FCM push aktiv olmadığı üçün həmişə aktivdir.</string>
 </resources>

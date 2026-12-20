@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Gotowy</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Agent call center</string>
+    <string name="battery_status_restricted">Bateria: ograniczona — dotknij, aby zezwolić</string>
+    <string name="battery_status_unrestricted">Bateria: bez ograniczeń</string>
+    <string name="battery_status_unrestricted_oem">Bateria: bez ograniczeń (sprawdź ustawienia urządzenia)</string>
+    <string name="battery_dialog_status_ok">Stan baterii Androida: Bez ograniczeń ✓</string>
+    <string name="battery_dialog_status_restricted">Stan baterii Androida: Ograniczony — przy wyłączonym ekranie połączenia przychodzące mogą zostać pominięte.</string>
+    <string name="battery_btn_allow_now">Zezwól teraz</string>
+    <string name="battery_btn_device_settings">Ustawienia urządzenia</string>
+    <string name="battery_btn_app_info">Informacje o aplikacji</string>
+    <string name="battery_guide_xiaomi_title">Ustawienia baterii Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS ogranicza aplikacje VoIP w tle nawet po udzieleniu standardowej zgody Androida:\n\n1. Otwórz \'Ustawienia urządzenia\' i włącz \'Autostart\' dla AiPBX.\n2. Otwórz \'Informacje o aplikacji\' -&gt; \'Oszczędzanie baterii\' i wybierz \'Bez ograniczeń\'.\n3. Nie zamykaj AiPBX przesunięciem z Ostatnich aplikacji, jeśli chcesz natychmiastowego dzwonienia.</string>
+    <string name="battery_guide_huawei_title">Ustawienia baterii Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS może zatrzymywać aplikacje w tle po wyłączeniu ekranu:\n\n1. Otwórz \'Ustawienia urządzenia\' (Uruchamianie aplikacji) i znajdź AiPBX.\n2. WYŁĄCZ \'Zarządzaj automatycznie\'.\n3. Włącz wszystkie trzy przełączniki: \'Automatyczne uruchamianie\', \'Uruchamianie pośrednie\' i \'Działanie w tle\'.</string>
+    <string name="battery_guide_oppo_title">Ustawienia baterii Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS stosuje dodatkowe limity zasilania w tle:\n\n1. Dotknij \'Zezwól teraz\', jeśli jest ograniczone.\n2. Otwórz \'Informacje o aplikacji\' -&gt; \'Zużycie baterii\' i włącz \'Zezwól na aktywność w tle\' oraz \'Zezwól na automatyczne uruchamianie\'.</string>
+    <string name="battery_guide_vivo_title">Ustawienia baterii Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS zatrzymuje aplikacje w stanie bezczynności:\n\n1. Dotknij \'Zezwól teraz\', jeśli jest ograniczone.\n2. Otwórz \'Ustawienia urządzenia\' i zezwól AiPBX na \'Autostart\' / \'Wysokie zużycie energii w tle\'.\n3. W \'Informacje o aplikacji\' -&gt; \'Bateria\' wybierz \'Bez ograniczeń\'.</string>
+    <string name="battery_guide_asus_title">Ustawienia baterii ASUS</string>
+    <string name="battery_guide_asus_msg">Na urządzeniach ASUS:\n\n1. Otwórz \'Ustawienia urządzenia\' (Menedżer autostartu) i zezwól na AiPBX.\n2. W \'Informacje o aplikacji\' -&gt; \'Bateria\' wybierz \'Bez ograniczeń\'.</string>
+    <string name="battery_guide_android14_msg">Aby nie przegapić połączeń przy wyłączonym ekranie:\n\n1. Dotknij \'Zezwól teraz\', jeśli jest ograniczone.\n2. Lub otwórz \'Informacje o aplikacji\' -&gt; \'Zużycie baterii przez aplikację\', dotknij tekstu \'Zezwól na użycie w tle\' i wybierz \'Bez ograniczeń\'.</string>
+    <string name="pref_stay_connected_title">Pozostań zawsze połączony</string>
+    <string name="pref_stay_connected_desc_on">Utrzymuje aktywne połączenie SIP w tle ze stałym powiadomieniem dla natychmiastowego dzwonienia.</string>
+    <string name="pref_stay_connected_desc_push">Tryb oszczędzania baterii: ukrywa stałe powiadomienie w tle i wybudza aplikację przez FCM przy połączeniach przychodzących.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Zawsze aktywne, ponieważ powiadomienia push FCM nie są włączone na tym serwerze lub urządzeniu.</string>
 </resources>

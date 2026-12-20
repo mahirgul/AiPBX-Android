@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Valmis</string>
     <string name="agent_tab_title">Asiakaspalvelija</string>
     <string name="agent_title">Puhelinkeskuksen agentti</string>
+    <string name="battery_status_restricted">Akku: rajoitettu — salli napauttamalla</string>
+    <string name="battery_status_unrestricted">Akku: rajoittamaton</string>
+    <string name="battery_status_unrestricted_oem">Akku: rajoittamaton (tarkista laiteasetukset)</string>
+    <string name="battery_dialog_status_ok">Androidin akun tila: Rajoittamaton ✓</string>
+    <string name="battery_dialog_status_restricted">Androidin akun tila: Rajoitettu — saapuvat puhelut voivat jäädä vastaamatta näytön ollessa pois päältä.</string>
+    <string name="battery_btn_allow_now">Salli nyt</string>
+    <string name="battery_btn_device_settings">Laiteasetukset</string>
+    <string name="battery_btn_app_info">Sovelluksen tiedot</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO -akkuasetukset</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS rajoittaa taustalla toimivia VoIP-sovelluksia myös Androidin perusluvan jälkeen:\n\n1. Avaa \'Laiteasetukset\' ja ota käyttöön AiPBX:n \'Automaattinen käynnistys\' (Autostart).\n2. Avaa \'Sovelluksen tiedot\' -&gt; \'Virransäästö\' ja valitse \'Ei rajoituksia\'.\n3. Älä pyyhkäise AiPBX:ää pois Viimeisimmistä sovelluksista, jos haluat puhelut heti perille.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor -akkuasetukset</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS voi pysäyttää taustasovellukset näytön sammuessa:\n\n1. Avaa \'Laiteasetukset\' (Sovellusten käynnistys) ja etsi AiPBX.\n2. Poista \'Hallitse automaattisesti\' KÄYTÖSTÄ.\n3. Ota käyttöön kaikki kolme valintaa: \'Automaattinen käynnistys\', \'Toissijainen käynnistys\' ja \'Suorita taustalla\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus -akkuasetukset</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS käyttää ylimääräisiä taustavirran rajoituksia:\n\n1. Napauta \'Salli nyt\', jos tila on rajoitettu.\n2. Avaa \'Sovelluksen tiedot\' -&gt; \'Akun käyttö\' ja ota käyttöön \'Salli taustatoiminta\' ja \'Salli automaattinen käynnistys\'.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO -akkuasetukset</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS pysäyttää sovellukset lepotilassa:\n\n1. Napauta \'Salli nyt\', jos tila on rajoitettu.\n2. Avaa \'Laiteasetukset\' ja salli AiPBX:lle \'Automaattinen käynnistys\' / \'Suuri taustavirrankulutus\'.\n3. Valitse kohdasta \'Sovelluksen tiedot\' -&gt; \'Akku\' vaihtoehto \'Rajoittamaton\'.</string>
+    <string name="battery_guide_asus_title">ASUS-akkuasetukset</string>
+    <string name="battery_guide_asus_msg">ASUS-laitteissa:\n\n1. Avaa \'Laiteasetukset\' (Automaattisen käynnistyksen hallinta) ja salli AiPBX.\n2. Valitse kohdasta \'Sovelluksen tiedot\' -&gt; \'Akku\' vaihtoehto \'Rajoittamaton\'.</string>
+    <string name="battery_guide_android14_msg">Jotta et menetä puheluita näytön ollessa sammutettuna:\n\n1. Napauta \'Salli nyt\', jos tila on rajoitettu.\n2. Tai avaa \'Sovelluksen tiedot\' -&gt; \'Sovelluksen akun käyttö\', napauta tekstiä \'Salli taustakäyttö\' ja valitse \'Rajoittamaton\'.</string>
+    <string name="pref_stay_connected_title">Pysy aina yhdistettynä</string>
+    <string name="pref_stay_connected_desc_on">Pitää SIP-yhteyden aktiivisena taustalla pysyvällä ilmoituksella välitöntä hälytystä varten.</string>
+    <string name="pref_stay_connected_desc_push">Akkuystävällinen tila: piilottaa pysyvän ilmoituksen taustalla ja herää FCM:n kautta saapuviin puheluihin.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Aina käytössä, koska FCM-push ei ole käytössä tällä palvelimella tai laitteella.</string>
 </resources>

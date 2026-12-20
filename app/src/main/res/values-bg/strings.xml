@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Готов</string>
     <string name="agent_tab_title">Агент</string>
     <string name="agent_title">Агент на кол център</string>
+    <string name="battery_status_restricted">Батерия: ограничена — докоснете за разрешаване</string>
+    <string name="battery_status_unrestricted">Батерия: без ограничения</string>
+    <string name="battery_status_unrestricted_oem">Батерия: без ограничения (проверете настройките на устройството)</string>
+    <string name="battery_dialog_status_ok">Състояние на батерията в Android: Без ограничения ✓</string>
+    <string name="battery_dialog_status_restricted">Състояние на батерията в Android: Ограничено — входящите обаждания може да бъдат пропуснати при изключен екран.</string>
+    <string name="battery_btn_allow_now">Разреши сега</string>
+    <string name="battery_btn_device_settings">Настройки на устройството</string>
+    <string name="battery_btn_app_info">Информация за приложението</string>
+    <string name="battery_guide_xiaomi_title">Настройки на батерията за Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS ограничава фоновите VoIP приложения дори след стандартното разрешение на Android:\n\n1. Отворете \'Настройки на устройството\' и включете \'Автоматично стартиране\' (Autostart) за AiPBX.\n2. Отворете \'Информация за приложението\' -&gt; \'Икономия на батерия\' и изберете \'Без ограничения\'.\n3. Не затваряйте AiPBX с плъзгане от Скорошни приложения, ако искате мигновени обаждания.</string>
+    <string name="battery_guide_huawei_title">Настройки на батерията за Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS може да спира фонови приложения при изключване на екрана:\n\n1. Отворете \'Настройки на устройството\' (Стартиране на приложения) и намерете AiPBX.\n2. ИЗКЛЮЧЕТЕ \'Автоматично управление\'.\n3. Включете и трите превключвателя: \'Автоматично стартиране\', \'Вторично стартиране\' и \'Работа във фонов режим\'.</string>
+    <string name="battery_guide_oppo_title">Настройки на батерията за Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS прилага допълнителни ограничения за енергията във фонов режим:\n\n1. Докоснете \'Разреши сега\', ако е ограничено.\n2. Отворете \'Информация за приложението\' -&gt; \'Използване на батерията\' и включете \'Разрешаване на фонова активност\' и \'Разрешаване на автоматично стартиране\'.</string>
+    <string name="battery_guide_vivo_title">Настройки на батерията за Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS спира приложенията в режим на покой:\n\n1. Докоснете \'Разреши сега\', ако е ограничено.\n2. Отворете \'Настройки на устройството\' и разрешете \'Автоматично стартиране\' / \'Висока фонова консумация на енергия\' за AiPBX.\n3. В \'Информация за приложението\' -&gt; \'Батерия\' изберете \'Без ограничения\'.</string>
+    <string name="battery_guide_asus_title">Настройки на батерията за ASUS</string>
+    <string name="battery_guide_asus_msg">На устройства ASUS:\n\n1. Отворете \'Настройки на устройството\' (Диспечер за автоматично стартиране) и разрешете AiPBX.\n2. В \'Информация за приложението\' -&gt; \'Батерия\' изберете \'Без ограничения\'.</string>
+    <string name="battery_guide_android14_msg">За да не пропускате обаждания при изключен екран:\n\n1. Докоснете \'Разреши сега\', ако е ограничено.\n2. Или отворете \'Информация за приложението\' -&gt; \'Използване на батерията от приложението\', докоснете текста \'Разрешаване на фоново използване\' и изберете \'Без ограничения\'.</string>
+    <string name="pref_stay_connected_title">Поддържай постоянна връзка</string>
+    <string name="pref_stay_connected_desc_on">Поддържа SIP активен във фонов режим с постоянно известие за мигновено позвъняване.</string>
+    <string name="pref_stay_connected_desc_push">Щадящ батерията режим: скрива постоянното известие във фонов режим и се събужда чрез FCM при входящи обаждания.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Винаги активно, защото FCM push не е активиран на този сървър или устройство.</string>
 </resources>

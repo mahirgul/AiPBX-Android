@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Готов</string>
     <string name="agent_tab_title">Оператор</string>
     <string name="agent_title">Оператор колл-центра</string>
+    <string name="battery_status_restricted">Батарея: ограничена — нажмите, чтобы разрешить</string>
+    <string name="battery_status_unrestricted">Батарея: без ограничений</string>
+    <string name="battery_status_unrestricted_oem">Батарея: без ограничений (проверьте настройки устройства)</string>
+    <string name="battery_dialog_status_ok">Состояние батареи Android: Без ограничений ✓</string>
+    <string name="battery_dialog_status_restricted">Состояние батареи Android: Ограничено — при выключенном экране входящие звонки могут быть пропущены.</string>
+    <string name="battery_btn_allow_now">Разрешить сейчас</string>
+    <string name="battery_btn_device_settings">Настройки устройства</string>
+    <string name="battery_btn_app_info">О приложении</string>
+    <string name="battery_guide_xiaomi_title">Настройки батареи Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS ограничивает фоновые VoIP-приложения даже после стандартного разрешения Android:\n\n1. Откройте \'Настройки устройства\' и включите \'Автозапуск\' (Autostart) для AiPBX.\n2. Откройте \'О приложении\' -&gt; \'Контроль активности\' и выберите \'Нет ограничений\'.\n3. Не смахивайте AiPBX из списка недавних приложений для мгновенных звонков.</string>
+    <string name="battery_guide_huawei_title">Настройки батареи Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS может останавливать фоновые приложения при выключении экрана:\n\n1. Откройте \'Настройки устройства\' (Запуск приложений) и найдите AiPBX.\n2. ОТКЛЮЧИТЕ \'Автоматическое управление\'.\n3. Включите все три пункта: \'Автозапуск\', \'Косвенный запуск\' и \'Работа в фоновом режиме\'.</string>
+    <string name="battery_guide_oppo_title">Настройки батареи Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS применяет дополнительные ограничения энергопотребления в фоне:\n\n1. Нажмите \'Разрешить сейчас\', если доступ ограничен.\n2. Откройте \'О приложении\' -&gt; \'Использование батареи\' и включите \'Разрешить фоновую активность\' и \'Разрешить автозапуск\'.</string>
+    <string name="battery_guide_vivo_title">Настройки батареи Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS останавливает неактивные приложения:\n\n1. Нажмите \'Разрешить сейчас\', если доступ ограничен.\n2. Откройте \'Настройки устройства\' и разрешите \'Автозапуск\' / \'Высокое фоновое энергопотребление\' для AiPBX.\n3. В разделе \'О приложении\' -&gt; \'Батарея\' выберите \'Без ограничений\'.</string>
+    <string name="battery_guide_asus_title">Настройки батареи ASUS</string>
+    <string name="battery_guide_asus_msg">На устройствах ASUS:\n\n1. Откройте \'Настройки устройства\' (Диспетчер автозапуска) и разрешите AiPBX.\n2. В разделе \'О приложении\' -&gt; \'Батарея\' выберите \'Без ограничений\'.</string>
+    <string name="battery_guide_android14_msg">Чтобы не пропускать звонки при выключенном экране:\n\n1. Нажмите \'Разрешить сейчас\', если доступ ограничен.\n2. Или откройте \'О приложении\' -&gt; \'Использование батареи приложением\', нажмите на текст \'Разрешить работу в фоновом режиме\' и выберите \'Без ограничений\'.</string>
+    <string name="pref_stay_connected_title">Всегда оставаться на связи</string>
+    <string name="pref_stay_connected_desc_on">Поддерживает SIP в фоне с постоянным уведомлением для мгновенного звонка.</string>
+    <string name="pref_stay_connected_desc_push">Экономичный режим: скрывает постоянное уведомление в фоне и просыпается по FCM при входящем звонке.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Всегда активно, так как FCM push не включён на этом сервере или устройстве.</string>
 </resources>

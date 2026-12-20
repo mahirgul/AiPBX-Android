@@ -519,7 +519,7 @@ class CallActivity : BaseActivity(), SipEngineListener {
                     audioManager.isSpeakerphoneOn = false
                     val hasBt = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
                         it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
-                        it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
+                        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && it.type == AudioDeviceInfo.TYPE_BLE_HEADSET)
                     }
                     if (hasBt) {
                         try {

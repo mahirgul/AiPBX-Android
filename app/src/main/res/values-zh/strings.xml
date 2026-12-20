@@ -446,4 +446,27 @@
     <string name="agent_static_badge">静态</string>
     <string name="agent_tab_title">坐席</string>
     <string name="agent_no_queues">此分机未分配任何呼叫中心队列。</string>
+    <string name="battery_status_restricted">电池：受限 — 点击允许</string>
+    <string name="battery_status_unrestricted">电池：不受限制</string>
+    <string name="battery_status_unrestricted_oem">电池：不受限制（请检查设备设置）</string>
+    <string name="battery_dialog_status_ok">Android 电池状态：不受限制 ✓</string>
+    <string name="battery_dialog_status_restricted">Android 电池状态：受限 — 息屏时可能会漏接来电。</string>
+    <string name="battery_btn_allow_now">立即允许</string>
+    <string name="battery_btn_device_settings">设备设置</string>
+    <string name="battery_btn_app_info">应用信息</string>
+    <string name="battery_guide_xiaomi_title">小米 / Redmi / POCO 电池设置</string>
+    <string name="battery_guide_xiaomi_msg">即使授予了标准 Android 权限，MIUI / HyperOS 仍会限制后台 VoIP 应用：\n\n1. 打开“设备设置”，为 AiPBX 开启“自启动”（后台自启动）。\n2. 打开“应用信息” -&gt; “省电策略”，选择“无限制”。\n3. 如需即时响铃，请勿从最近任务中划掉 AiPBX。</string>
+    <string name="battery_guide_huawei_title">华为 / 荣耀 电池设置</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS 可能会在息屏时停止后台应用：\n\n1. 打开“设备设置”（应用启动管理）并找到 AiPBX。\n2. 关闭“自动管理”。\n3. 开启全部三项开关：“允许自启动”、“允许关联启动”和“允许后台活动”。</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus 电池设置</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS 会施加额外的后台省电限制：\n\n1. 若处于受限状态，请点击“立即允许”。\n2. 打开“应用信息” -&gt; “耗电管理”，开启“允许后台运行”和“允许自启动”。</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO 电池设置</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS 会在空闲时停止应用：\n\n1. 若处于受限状态，请点击“立即允许”。\n2. 打开“设备设置”，为 AiPBX 允许“自启动”/“允许后台高耗电”。\n3. 在“应用信息” -&gt; “电池”中选择“不受限制”。</string>
+    <string name="battery_guide_asus_title">华硕（ASUS）电池设置</string>
+    <string name="battery_guide_asus_msg">在华硕设备上：\n\n1. 打开“设备设置”（自启动管理）并允许 AiPBX。\n2. 在“应用信息” -&gt; “电池”中选择“不受限制”。</string>
+    <string name="battery_guide_android14_msg">为避免息屏时漏接来电：\n\n1. 若处于受限状态，请点击“立即允许”。\n2. 或打开“应用信息” -&gt; “应用电池用量”，直接点击“允许后台使用”文字并选择“不受限制”。</string>
+    <string name="pref_stay_connected_title">保持始终在线</string>
+    <string name="pref_stay_connected_desc_on">通过常驻通知在后台保持 SIP 连接，实现即时响铃。</string>
+    <string name="pref_stay_connected_desc_push">省电模式：在后台隐藏常驻通知，有来电时通过 FCM 推送唤醒。</string>
+    <string name="pref_stay_connected_desc_no_fcm">此服务器或设备未启用 FCM 推送，因此始终保持开启。</string>
 </resources>

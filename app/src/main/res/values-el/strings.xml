@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Έτοιμος</string>
     <string name="agent_tab_title">Εκπρόσωπος</string>
     <string name="agent_title">Εκπρόσωπος Κέντρου Κλήσεων</string>
+    <string name="battery_status_restricted">Μπαταρία: περιορισμένη — πατήστε για να επιτρέψετε</string>
+    <string name="battery_status_unrestricted">Μπαταρία: χωρίς περιορισμούς</string>
+    <string name="battery_status_unrestricted_oem">Μπαταρία: χωρίς περιορισμούς (ελέγξτε τις ρυθμίσεις συσκευής)</string>
+    <string name="battery_dialog_status_ok">Κατάσταση μπαταρίας Android: Χωρίς περιορισμούς ✓</string>
+    <string name="battery_dialog_status_restricted">Κατάσταση μπαταρίας Android: Περιορισμένη — ενδέχεται να χαθούν εισερχόμενες κλήσεις όταν η οθόνη είναι κλειστή.</string>
+    <string name="battery_btn_allow_now">Να επιτρέπεται τώρα</string>
+    <string name="battery_btn_device_settings">Ρυθμίσεις συσκευής</string>
+    <string name="battery_btn_app_info">Πληροφορίες εφαρμογής</string>
+    <string name="battery_guide_xiaomi_title">Ρυθμίσεις μπαταρίας Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">Το MIUI / HyperOS περιορίζει τις εφαρμογές VoIP στο παρασκήνιο ακόμα και μετά την τυπική άδεια του Android:\n\n1. Ανοίξτε \'Ρυθμίσεις συσκευής\' και ενεργοποιήστε την \'Αυτόματη εκκίνηση\' (Autostart) για το AiPBX.\n2. Ανοίξτε \'Πληροφορίες εφαρμογής\' -&gt; \'Εξοικονόμηση μπαταρίας\' και επιλέξτε \'Χωρίς περιορισμούς\'.\n3. Μην κλείνετε το AiPBX από τις Πρόσφατες εφαρμογές αν θέλετε άμεσες κλήσεις.</string>
+    <string name="battery_guide_huawei_title">Ρυθμίσεις μπαταρίας Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">Το EMUI / MagicOS μπορεί να σταματά εφαρμογές παρασκηνίου όταν σβήνει η οθόνη:\n\n1. Ανοίξτε \'Ρυθμίσεις συσκευής\' (Εκκίνηση εφαρμογών) και βρείτε το AiPBX.\n2. ΑΠΕΝΕΡΓΟΠΟΙΗΣΤΕ την \'Αυτόματη διαχείριση\'.\n3. Ενεργοποιήστε και τους τρεις διακόπτες: \'Αυτόματη εκκίνηση\', \'Δευτερεύουσα εκκίνηση\' και \'Εκτέλεση στο παρασκήνιο\'.</string>
+    <string name="battery_guide_oppo_title">Ρυθμίσεις μπαταρίας Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">Το ColorOS / OxygenOS εφαρμόζει επιπλέον περιορισμούς ενέργειας στο παρασκήνιο:\n\n1. Πατήστε \'Να επιτρέπεται τώρα\' αν είναι περιορισμένο.\n2. Ανοίξτε \'Πληροφορίες εφαρμογής\' -&gt; \'Χρήση μπαταρίας\' και ενεργοποιήστε \'Να επιτρέπεται η δραστηριότητα παρασκηνίου\' και \'Να επιτρέπεται η αυτόματη εκκίνηση\'.</string>
+    <string name="battery_guide_vivo_title">Ρυθμίσεις μπαταρίας Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">Το FuntouchOS / OriginOS σταματά εφαρμογές σε αδράνεια:\n\n1. Πατήστε \'Να επιτρέπεται τώρα\' αν είναι περιορισμένο.\n2. Ανοίξτε \'Ρυθμίσεις συσκευής\' και επιτρέψτε \'Αυτόματη εκκίνηση\' / \'Υψηλή κατανάλωση ενέργειας παρασκηνίου\' για το AiPBX.\n3. Στο \'Πληροφορίες εφαρμογής\' -&gt; \'Μπαταρία\', επιλέξτε \'Χωρίς περιορισμούς\'.</string>
+    <string name="battery_guide_asus_title">Ρυθμίσεις μπαταρίας ASUS</string>
+    <string name="battery_guide_asus_msg">Σε συσκευές ASUS:\n\n1. Ανοίξτε \'Ρυθμίσεις συσκευής\' (Διαχείριση αυτόματης εκκίνησης) και επιτρέψτε το AiPBX.\n2. Στο \'Πληροφορίες εφαρμογής\' -&gt; \'Μπαταρία\', επιλέξτε \'Χωρίς περιορισμούς\'.</string>
+    <string name="battery_guide_android14_msg">Για να μην χάνετε κλήσεις όταν η οθόνη είναι κλειστή:\n\n1. Πατήστε \'Να επιτρέπεται τώρα\' αν είναι περιορισμένο.\n2. Ή ανοίξτε \'Πληροφορίες εφαρμογής\' -&gt; \'Χρήση μπαταρίας εφαρμογής\', πατήστε πάνω στο κείμενο \'Να επιτρέπεται η χρήση στο παρασκήνιο\' και επιλέξτε \'Χωρίς περιορισμούς\'.</string>
+    <string name="pref_stay_connected_title">Μόνιμη σύνδεση</string>
+    <string name="pref_stay_connected_desc_on">Διατηρεί το SIP ενεργό στο παρασκήνιο με μόνιμη ειδοποίηση για άμεσο κουδούνισμα.</string>
+    <string name="pref_stay_connected_desc_push">Λειτουργία εξοικονόμησης μπαταρίας: κρύβει τη μόνιμη ειδοποίηση στο παρασκήνιο και ξυπνά μέσω FCM στις εισερχόμενες κλήσεις.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Πάντα ενεργό επειδή οι ειδοποιήσεις FCM δεν είναι ενεργοποιημένες σε αυτόν τον διακομιστή ή τη συσκευή.</string>
 </resources>

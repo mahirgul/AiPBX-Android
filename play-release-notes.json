@@ -1,9 +1,11 @@
 {
   "_comment": "'What's new' text for Google Play (max 500 characters per language). Update it with every new versionName; upload_to_play_console.py uses it only when 'version' matches the app's versionName, otherwise a neutral text.",
-  "version": "1.82.1",
+  "version": "1.85.3",
   "notes": {
-    "en-US": "Improved how the app sends and refreshes the session token after sign-in. Authenticated requests connect directly to your AiPBX server over HTTPS.",
-    "tr-TR": "Girişten sonra oturum anahtarının gönderilmesi ve yenilenmesi iyileştirildi. Kimlik doğrulamalı istekler AiPBX sunucunuza doğrudan HTTPS üzerinden bağlanıyor."
+    "en-US": "• New cross-OEM battery optimization helper with live status badge, one-tap Android exemption, and manufacturer guides (Samsung, Xiaomi/HyperOS, Huawei/Honor, Oppo/OnePlus, Vivo, ASUS).\n• Optional 'Keep always connected' switch in the PBX tab: turn it off when FCM push is active to hide the persistent notification in the background and wake on incoming calls.\n• Upgraded Android build toolchain and smaller optimized APK.",
+    "tr-TR": "• Üreticiye özel yeni pil optimizasyonu yardımcısı: canlı durum rozeti, tek dokunuşla Android pil muafiyeti ve marka rehberleri (Samsung, Xiaomi/HyperOS, Huawei/Honor, Oppo/OnePlus, Vivo, ASUS).\n• PBX sekmesinde isteğe bağlı 'Sürekli bağlı kal' anahtarı: FCM aktifken kapatıldığında arka plandaki kalıcı bildirim gizlenir ve gelen aramalarda FCM ile uyanır.\n• Güncel Android derleme altyapısı ve daha küçük optimize APK.",
+    "de-DE": "• Neuer herstellerspezifischer Akku-Optimierungshelfer mit Live-Status, Ein-Tipp-Ausnahme und Anleitungen (Samsung, Xiaomi/HyperOS, Huawei/Honor, Oppo/OnePlus, Vivo, ASUS).\n• Optionaler Schalter 'Immer verbunden bleiben' im PBX-Tab: Bei aktivem FCM lässt sich die dauerhafte Benachrichtigung im Hintergrund ausblenden und die App per Push wecken.\n• Aktualisierte Android-Build-Toolchain und kleinere optimierte APK.",
+    "es-ES": "• Nuevo asistente de optimización de batería por fabricante con estado en vivo, exención en un toque y guías (Samsung, Xiaomi/HyperOS, Huawei/Honor, Oppo/OnePlus, Vivo, ASUS).\n• Interruptor opcional 'Mantener siempre conectado' en la pestaña PBX: con FCM activo puedes ocultar la notificación persistente en segundo plano y despertar con llamadas entrantes.\n• Compilación Android actualizada y APK más ligera."
   },
   "fallback": {
     "en-US": "Bug fixes and improvements.",

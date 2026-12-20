@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Prêt</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Agent de centre d’appels</string>
+    <string name="battery_status_restricted">Batterie : restreinte — appuyer pour autoriser</string>
+    <string name="battery_status_unrestricted">Batterie : sans restriction</string>
+    <string name="battery_status_unrestricted_oem">Batterie : sans restriction (vérifier les réglages de l\'appareil)</string>
+    <string name="battery_dialog_status_ok">État de la batterie Android : Sans restriction ✓</string>
+    <string name="battery_dialog_status_restricted">État de la batterie Android : Restreint — les appels entrants peuvent être manqués lorsque l\'écran est éteint.</string>
+    <string name="battery_btn_allow_now">Autoriser maintenant</string>
+    <string name="battery_btn_device_settings">Réglages de l\'appareil</string>
+    <string name="battery_btn_app_info">Infos sur l\'appli</string>
+    <string name="battery_guide_xiaomi_title">Paramètres de batterie Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS restreint les applications VoIP en arrière-plan même après l\'autorisation Android standard :\n\n1. Ouvrez \'Réglages de l\'appareil\' et activez \'Démarrage automatique\' (Autostart) pour AiPBX.\n2. Ouvrez \'Infos sur l\'appli\' -&gt; \'Économiseur de batterie\' et choisissez \'Pas de restrictions\'.\n3. Ne balayez pas AiPBX hors des applications récentes si vous souhaitez une sonnerie instantanée.</string>
+    <string name="battery_guide_huawei_title">Paramètres de batterie Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS peut arrêter les applications en arrière-plan lorsque l\'écran s\'éteint :\n\n1. Ouvrez \'Réglages de l\'appareil\' (Lancement d\'applications) et trouvez AiPBX.\n2. DÉSACTIVEZ \'Gérer automatiquement\'.\n3. Activez les trois options : \'Lancement automatique\', \'Lancement secondaire\' et \'Exécution en arrière-plan\'.</string>
+    <string name="battery_guide_oppo_title">Paramètres de batterie Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS applique des limites d\'énergie supplémentaires en arrière-plan :\n\n1. Appuyez sur \'Autoriser maintenant\' si l\'état est restreint.\n2. Ouvrez \'Infos sur l\'appli\' -&gt; \'Utilisation de la batterie\' et activez \'Autoriser l\'activité en arrière-plan\' et \'Autoriser le démarrage automatique\'.</string>
+    <string name="battery_guide_vivo_title">Paramètres de batterie Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS arrête les applications inactives :\n\n1. Appuyez sur \'Autoriser maintenant\' si l\'état est restreint.\n2. Ouvrez \'Réglages de l\'appareil\' et autorisez \'Démarrage automatique\' / \'Consommation élevée en arrière-plan\' pour AiPBX.\n3. Dans \'Infos sur l\'appli\' -&gt; \'Batterie\', sélectionnez \'Sans restriction\'.</string>
+    <string name="battery_guide_asus_title">Paramètres de batterie ASUS</string>
+    <string name="battery_guide_asus_msg">Sur les appareils ASUS :\n\n1. Ouvrez \'Réglages de l\'appareil\' (Gestionnaire de démarrage automatique) et autorisez AiPBX.\n2. Dans \'Infos sur l\'appli\' -&gt; \'Batterie\', sélectionnez \'Sans restriction\'.</string>
+    <string name="battery_guide_android14_msg">Pour ne manquer aucun appel écran éteint :\n\n1. Appuyez sur \'Autoriser maintenant\' si l\'état est restreint.\n2. Ou ouvrez \'Infos sur l\'appli\' -&gt; \'Utilisation de la batterie de l\'appli\', appuyez sur le texte \'Autoriser l\'utilisation en arrière-plan\' et choisissez \'Sans restriction\'.</string>
+    <string name="pref_stay_connected_title">Rester connecté en permanence</string>
+    <string name="pref_stay_connected_desc_on">Maintient SIP actif en arrière-plan avec une notification permanente pour une sonnerie instantanée.</string>
+    <string name="pref_stay_connected_desc_push">Mode économe en batterie : masque la notification permanente en arrière-plan et réveille l\'appli via FCM lors d\'un appel entrant.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Toujours actif car les notifications push FCM ne sont pas activées sur ce serveur ou cet appareil.</string>
 </resources>

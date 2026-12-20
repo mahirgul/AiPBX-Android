@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Kész</string>
     <string name="agent_tab_title">Ügynök</string>
     <string name="agent_title">Call center ügynök</string>
+    <string name="battery_status_restricted">Akkumulátor: korlátozott — érintse meg az engedélyezéshez</string>
+    <string name="battery_status_unrestricted">Akkumulátor: korlátlan</string>
+    <string name="battery_status_unrestricted_oem">Akkumulátor: korlátlan (ellenőrizze az eszközbeállításokat)</string>
+    <string name="battery_dialog_status_ok">Android akkumulátorállapot: Korlátlan ✓</string>
+    <string name="battery_dialog_status_restricted">Android akkumulátorállapot: Korlátozott — kikapcsolt képernyőnél a bejövő hívások kimaradhatnak.</string>
+    <string name="battery_btn_allow_now">Engedélyezés most</string>
+    <string name="battery_btn_device_settings">Eszközbeállítások</string>
+    <string name="battery_btn_app_info">Alkalmazás adatai</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO akkumulátor-beállítások</string>
+    <string name="battery_guide_xiaomi_msg">A MIUI / HyperOS a szokásos Android-engedély után is korlátozza a háttérben futó VoIP-alkalmazásokat:\n\n1. Nyissa meg az \'Eszközbeállítások\' menüt, és kapcsolja be az AiPBX \'Automatikus indítás\' (Autostart) opcióját.\n2. Nyissa meg az \'Alkalmazás adatai\' -&gt; \'Akkumulátorkímélő\' menüt, és válassza a \'Nincs korlátozás\' lehetőséget.\n3. Ne söpörje ki az AiPBX-et a Legutóbbi alkalmazások közül, ha azonnali csörgést szeretne.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor akkumulátor-beállítások</string>
+    <string name="battery_guide_huawei_msg">Az EMUI / MagicOS leállíthatja a háttéralkalmazásokat a képernyő kikapcsolásakor:\n\n1. Nyissa meg az \'Eszközbeállítások\' (Alkalmazásindítás) menüt, és keresse meg az AiPBX-et.\n2. KAPCSOLJA KI az \'Automatikus kezelés\' opciót.\n3. Kapcsolja be mindhárom opciót: \'Automatikus indítás\', \'Másodlagos indítás\' és \'Futtatás a háttérben\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus akkumulátor-beállítások</string>
+    <string name="battery_guide_oppo_msg">A ColorOS / OxygenOS további háttérbeli energiakorlátozásokat alkalmaz:\n\n1. Ha korlátozott, érintse meg az \'Engedélyezés most\' gombot.\n2. Nyissa meg az \'Alkalmazás adatai\' -&gt; \'Akkumulátorhasználat\' menüt, és engedélyezze a \'Háttértevékenység engedélyezése\' és az \'Automatikus indítás engedélyezése\' opciókat.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO akkumulátor-beállítások</string>
+    <string name="battery_guide_vivo_msg">A FuntouchOS / OriginOS tétlenségkor leállítja az alkalmazásokat:\n\n1. Ha korlátozott, érintse meg az \'Engedélyezés most\' gombot.\n2. Nyissa meg az \'Eszközbeállítások\' menüt, és engedélyezze az AiPBX számára az \'Automatikus indítás\' / \'Magas háttérbeli energiafogyasztás\' opciót.\n3. Az \'Alkalmazás adatai\' -&gt; \'Akkumulátor\' menüben válassza a \'Korlátlan\' lehetőséget.</string>
+    <string name="battery_guide_asus_title">ASUS akkumulátor-beállítások</string>
+    <string name="battery_guide_asus_msg">ASUS eszközökön:\n\n1. Nyissa meg az \'Eszközbeállítások\' (Automatikus indítás kezelő) menüt, és engedélyezze az AiPBX-et.\n2. Az \'Alkalmazás adatai\' -&gt; \'Akkumulátor\' menüben válassza a \'Korlátlan\' lehetőséget.</string>
+    <string name="battery_guide_android14_msg">Hogy kikapcsolt képernyőnél se maradjon le hívásokról:\n\n1. Ha korlátozott, érintse meg az \'Engedélyezés most\' gombot.\n2. Vagy nyissa meg az \'Alkalmazás adatai\' -&gt; \'Alkalmazás akkumulátorhasználata\' menüt, érintse meg a \'Háttérbeli használat engedélyezése\' szöveget, és válassza a \'Korlátlan\' lehetőséget.</string>
+    <string name="pref_stay_connected_title">Maradjon mindig csatlakoztatva</string>
+    <string name="pref_stay_connected_desc_on">Állandó értesítéssel aktívan tartja a SIP-kapcsolatot a háttérben az azonnali csörgéshez.</string>
+    <string name="pref_stay_connected_desc_push">Akkumulátorbarát mód: elrejti az állandó értesítést a háttérben, és bejövő híváskor FCM-mel ébred fel.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Mindig aktív, mert az FCM push nincs engedélyezve ezen a szerveren vagy eszközön.</string>
 </resources>

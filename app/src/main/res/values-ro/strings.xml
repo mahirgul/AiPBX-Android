@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Pregătit</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Agent call center</string>
+    <string name="battery_status_restricted">Baterie: restricționată — atingeți pentru a permite</string>
+    <string name="battery_status_unrestricted">Baterie: nerestricționată</string>
+    <string name="battery_status_unrestricted_oem">Baterie: nerestricționată (verificați setările dispozitivului)</string>
+    <string name="battery_dialog_status_ok">Stare baterie Android: Nerestricționată ✓</string>
+    <string name="battery_dialog_status_restricted">Stare baterie Android: Restricționată — apelurile primite pot fi ratate când ecranul este oprit.</string>
+    <string name="battery_btn_allow_now">Permite acum</string>
+    <string name="battery_btn_device_settings">Setări dispozitiv</string>
+    <string name="battery_btn_app_info">Informații aplicație</string>
+    <string name="battery_guide_xiaomi_title">Setări baterie Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS restricționează aplicațiile VoIP în fundal chiar și după permisiunea standard Android:\n\n1. Deschideți \'Setări dispozitiv\' și activați \'Pornire automată\' (Autostart) pentru AiPBX.\n2. Deschideți \'Informații aplicație\' -&gt; \'Economisire baterie\' și selectați \'Fără restricții\'.\n3. Nu închideți AiPBX din Aplicații recente dacă doriți apeluri instantanee.</string>
+    <string name="battery_guide_huawei_title">Setări baterie Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS poate opri aplicațiile în fundal când ecranul se stinge:\n\n1. Deschideți \'Setări dispozitiv\' (Lansare aplicații) și găsiți AiPBX.\n2. DEZACTIVAȚI \'Gestionare automată\'.\n3. Activați toate cele trei opțiuni: \'Lansare automată\', \'Lansare secundară\' și \'Rulare în fundal\'.</string>
+    <string name="battery_guide_oppo_title">Setări baterie Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS aplică limite suplimentare de energie în fundal:\n\n1. Atingeți \'Permite acum\' dacă este restricționată.\n2. Deschideți \'Informații aplicație\' -&gt; \'Utilizare baterie\' și activați \'Permite activitatea în fundal\' și \'Permite pornirea automată\'.</string>
+    <string name="battery_guide_vivo_title">Setări baterie Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS oprește aplicațiile inactive:\n\n1. Atingeți \'Permite acum\' dacă este restricționată.\n2. Deschideți \'Setări dispozitiv\' și permiteți \'Pornire automată\' / \'Consum ridicat de energie în fundal\' pentru AiPBX.\n3. În \'Informații aplicație\' -&gt; \'Baterie\', selectați \'Nerestricționată\'.</string>
+    <string name="battery_guide_asus_title">Setări baterie ASUS</string>
+    <string name="battery_guide_asus_msg">Pe dispozitivele ASUS:\n\n1. Deschideți \'Setări dispozitiv\' (Manager pornire automată) și permiteți AiPBX.\n2. În \'Informații aplicație\' -&gt; \'Baterie\', selectați \'Nerestricționată\'.</string>
+    <string name="battery_guide_android14_msg">Pentru a nu rata apeluri când ecranul este oprit:\n\n1. Atingeți \'Permite acum\' dacă este restricționată.\n2. Sau deschideți \'Informații aplicație\' -&gt; \'Utilizare baterie aplicație\', atingeți textul \'Permite utilizarea în fundal\' și alegeți \'Nerestricționată\'.</string>
+    <string name="pref_stay_connected_title">Rămâi mereu conectat</string>
+    <string name="pref_stay_connected_desc_on">Menține SIP activ în fundal cu o notificare permanentă pentru apelare instantanee.</string>
+    <string name="pref_stay_connected_desc_push">Mod economisire baterie: ascunde notificarea permanentă în fundal și se trezește prin FCM la apelurile primite.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Mereu activ deoarece notificările push FCM nu sunt activate pe acest server sau dispozitiv.</string>
 </resources>

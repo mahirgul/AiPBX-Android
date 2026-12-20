@@ -446,4 +446,27 @@
     <string name="agent_status_ready">Připraven</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Agent call centra</string>
+    <string name="battery_status_restricted">Baterie: omezeno — klepnutím povolíte</string>
+    <string name="battery_status_unrestricted">Baterie: bez omezení</string>
+    <string name="battery_status_unrestricted_oem">Baterie: bez omezení (zkontrolujte nastavení zařízení)</string>
+    <string name="battery_dialog_status_ok">Stav baterie Androidu: Bez omezení ✓</string>
+    <string name="battery_dialog_status_restricted">Stav baterie Androidu: Omezeno — při vypnuté obrazovce mohou být zmeškány příchozí hovory.</string>
+    <string name="battery_btn_allow_now">Povolit nyní</string>
+    <string name="battery_btn_device_settings">Nastavení zařízení</string>
+    <string name="battery_btn_app_info">Informace o aplikaci</string>
+    <string name="battery_guide_xiaomi_title">Nastavení baterie Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS omezuje VoIP aplikace na pozadí i po udělení standardního oprávnění Androidu:\n\n1. Otevřete \'Nastavení zařízení\' a povolte pro AiPBX \'Automatické spuštění\' (Autostart).\n2. Otevřete \'Informace o aplikaci\' -&gt; \'Spořič baterie\' a vyberte \'Bez omezení\'.\n3. Neodstraňujte AiPBX přejetím z Nedávných aplikací, pokud chcete okamžité vyzvánění.</string>
+    <string name="battery_guide_huawei_title">Nastavení baterie Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS může při vypnutí obrazovky ukončovat aplikace na pozadí:\n\n1. Otevřete \'Nastavení zařízení\' (Spouštění aplikací) a vyhledejte AiPBX.\n2. VYPNĚTE \'Spravovat automaticky\'.\n3. Zapněte všechny tři přepínače: \'Automatické spuštění\', \'Sekundární spuštění\' a \'Spustit na pozadí\'.</string>
+    <string name="battery_guide_oppo_title">Nastavení baterie Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS uplatňuje další omezení napájení na pozadí:\n\n1. Pokud je baterie omezena, klepněte na \'Povolit nyní\'.\n2. Otevřete \'Informace o aplikaci\' -&gt; \'Využití baterie\' a povolte \'Povolit aktivitu na pozadí\' a \'Povolit automatické spouštění\'.</string>
+    <string name="battery_guide_vivo_title">Nastavení baterie Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS při nečinnosti aplikace zastavuje:\n\n1. Pokud je baterie omezena, klepněte na \'Povolit nyní\'.\n2. Otevřete \'Nastavení zařízení\' a povolte pro AiPBX \'Automatické spuštění\' / \'Vysokou spotřebu energie na pozadí\'.\n3. V \'Informace o aplikaci\' -&gt; \'Baterie\' vyberte \'Bez omezení\'.</string>
+    <string name="battery_guide_asus_title">Nastavení baterie ASUS</string>
+    <string name="battery_guide_asus_msg">Na zařízeních ASUS:\n\n1. Otevřete \'Nastavení zařízení\' (Správce automatického spouštění) a povolte AiPBX.\n2. V \'Informace o aplikaci\' -&gt; \'Baterie\' vyberte \'Bez omezení\'.</string>
+    <string name="battery_guide_android14_msg">Aby vám neunikly hovory při vypnuté obrazovce:\n\n1. Pokud je baterie omezena, klepněte na \'Povolit nyní\'.\n2. Nebo otevřete \'Informace o aplikaci\' -&gt; \'Využití baterie aplikací\', klepněte na text \'Povolit využití na pozadí\' a vyberte \'Bez omezení\'.</string>
+    <string name="pref_stay_connected_title">Zůstat trvale připojen</string>
+    <string name="pref_stay_connected_desc_on">Udržuje SIP aktivní na pozadí s trvalým oznámením pro okamžité vyzvánění.</string>
+    <string name="pref_stay_connected_desc_push">Úsporný režim baterie: skryje trvalé oznámení na pozadí a probudí aplikaci přes FCM při příchozím hovoru.</string>
+    <string name="pref_stay_connected_desc_no_fcm">Vždy aktivní, protože FCM push není na tomto serveru nebo zařízení povolen.</string>
 </resources>
