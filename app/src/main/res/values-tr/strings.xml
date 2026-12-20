@@ -446,4 +446,23 @@
     <string name="agent_static_badge">Sabit</string>
     <string name="agent_tab_title">Temsilci</string>
     <string name="agent_no_queues">Bu dahiliye atanmış çağrı merkezi kuyruğu yok.</string>
+    <string name="battery_status_restricted">Pil: kısıtlı — izin vermek için dokunun</string>
+    <string name="battery_status_unrestricted">Pil: kısıtlanmamış</string>
+    <string name="battery_status_unrestricted_oem">Pil: kısıtlanmamış (cihaz ayarlarını kontrol et)</string>
+    <string name="battery_dialog_status_ok">Android pil durumu: Kısıtlanmamış ✓</string>
+    <string name="battery_dialog_status_restricted">Android pil durumu: Kısıtlı — ekran kapalıyken çağrılar kaçabilir.</string>
+    <string name="battery_btn_allow_now">Şimdi izin ver</string>
+    <string name="battery_btn_device_settings">Cihaz ayarları</string>
+    <string name="battery_btn_app_info">Uygulama bilgileri</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO Pil Ayarları</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS, standart Android izni verilse bile arka plan uygulamalarını kapatabilir:\n\n1. \'Cihaz ayarları\' ile \'Otomatik başlatma\' (Arka planda otomatik başlat) ekranını açıp AiPBX\'i etkinleştirin.\n2. \'Uygulama bilgileri\' -&gt; \'Pil tasarrufu\' menüsünden \'Kısıtlama yok\' seçeneğini seçin.\n3. Anında çağrı almak için AiPBX\'i son uygulamalardan yukarı kaydırarak kapatmayın.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor Pil Ayarları</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS ekran kapandığında arka plan uygulamalarını durdurabilir:\n\n1. \'Cihaz ayarları\' (Uygulama başlatma) ekranında AiPBX\'i bulun.\n2. \'Otomatik yönet\' seçeneğini KAPATIN.\n3. Üç anahtarı da açın: \'Otomatik başlat\', \'İkincil başlat\' ve \'Arka planda çalış\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus Pil Ayarları</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS ek arka plan pil sınırları uygular:\n\n1. Kısıtlıysa önce \'Şimdi izin ver\'e dokunun.\n2. \'Uygulama bilgileri\' -&gt; \'Pil kullanımı\' bölümünde \'Arka plan etkinliğine izin ver\' ve \'Otomatik başlatmaya izin ver\' seçeneklerini açın.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO Pil Ayarları</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS boşta kalan uygulamaları durdurur:\n\n1. Kısıtlıysa önce \'Şimdi izin ver\'e dokunun.\n2. \'Cihaz ayarları\'ndan AiPBX için \'Otomatik başlatma\' / \'Yüksek arka plan güç tüketimi\' iznini açın.\n3. \'Uygulama bilgileri\' -&gt; \'Pil\' menüsünden \'Kısıtlanmamış\' seçin.</string>
+    <string name="battery_guide_asus_title">ASUS Pil Ayarları</string>
+    <string name="battery_guide_asus_msg">ASUS cihazlarda:\n\n1. \'Cihaz ayarları\' (Otomatik Başlatma Yöneticisi) içinden AiPBX\'e izin verin.\n2. \'Uygulama bilgileri\' -&gt; \'Pil\' menüsünden \'Kısıtlanmamış\' seçin.</string>
+    <string name="battery_guide_android14_msg">Ekran kapalıyken çağrı kaçırmamak için:\n\n1. Kısıtlıysa \'Şimdi izin ver\'e dokunun.\n2. Alternatif olarak \'Uygulama bilgileri\' -&gt; \'Uygulama pil kullanımı\' ekranında \'Arka plan kullanımına izin ver\' yazısının üzerine dokunup \'Kısıtlanmamış\' seçeneğini seçin.</string>
 </resources>

@@ -446,4 +446,23 @@
     <string name="agent_status_ready">Listo</string>
     <string name="agent_tab_title">Agente</string>
     <string name="agent_title">Agente de centro de llamadas</string>
+    <string name="battery_status_restricted">Batería: restringida — toque para permitir</string>
+    <string name="battery_status_unrestricted">Batería: sin restricciones</string>
+    <string name="battery_status_unrestricted_oem">Batería: sin restricciones (revisar ajustes del dispositivo)</string>
+    <string name="battery_dialog_status_ok">Estado de batería de Android: Sin restricciones ✓</string>
+    <string name="battery_dialog_status_restricted">Estado de batería de Android: Restringida — se pueden perder llamadas con la pantalla apagada.</string>
+    <string name="battery_btn_allow_now">Permitir ahora</string>
+    <string name="battery_btn_device_settings">Ajustes del dispositivo</string>
+    <string name="battery_btn_app_info">Info. de la app</string>
+    <string name="battery_guide_xiaomi_title">Ajustes de batería de Xiaomi / Redmi / POCO</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS restringe las apps en segundo plano incluso tras el permiso estándar de Android:\n\n1. Abra \'Ajustes del dispositivo\' y active \'Inicio automático\' para AiPBX.\n2. Abra \'Info. de la app\' -&gt; \'Ahorro de batería\' y elija \'Sin restricciones\'.\n3. No deslice AiPBX para cerrarla desde las apps recientes.</string>
+    <string name="battery_guide_huawei_title">Ajustes de batería de Huawei / Honor</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS puede detener apps en segundo plano al apagar la pantalla:\n\n1. Abra \'Ajustes del dispositivo\' (Inicio de aplicaciones) y busque AiPBX.\n2. Desactive \'Gestionar automáticamente\'.\n3. Active las tres opciones: \'Inicio automático\', \'Inicio secundario\' y \'Ejecutar en segundo plano\'.</string>
+    <string name="battery_guide_oppo_title">Ajustes de batería de Oppo / Realme / OnePlus</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS aplica límites adicionales en segundo plano:\n\n1. Toque \'Permitir ahora\' si está restringida.\n2. En \'Info. de la app\' -&gt; \'Uso de batería\', active \'Permitir actividad en segundo plano\' y \'Permitir inicio automático\'.</string>
+    <string name="battery_guide_vivo_title">Ajustes de batería de Vivo / iQOO</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS detiene apps inactivas:\n\n1. Toque \'Permitir ahora\' si está restringida.\n2. En \'Ajustes del dispositivo\', permita \'Inicio automático\' / \'Alto consumo de energía en segundo plano\' para AiPBX.\n3. En \'Info. de la app\' -&gt; \'Batería\', seleccione \'Sin restricciones\'.</string>
+    <string name="battery_guide_asus_title">Ajustes de batería de ASUS</string>
+    <string name="battery_guide_asus_msg">En dispositivos ASUS:\n\n1. Abra \'Ajustes del dispositivo\' (Administrador de inicio automático) y permita AiPBX.\n2. En \'Info. de la app\' -&gt; \'Batería\', seleccione \'Sin restricciones\'.</string>
+    <string name="battery_guide_android14_msg">Para no perder llamadas con la pantalla apagada:\n\n1. Toque \'Permitir ahora\' si está restringida.\n2. O abra \'Info. de la app\' -&gt; \'Uso de batería de la aplicación\', toque directamente sobre el texto \'Permitir uso en segundo plano\' y seleccione \'Sin restricciones\'.</string>
 </resources>

@@ -7,7 +7,6 @@ import android.os.Build
 import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.mhrgl.aipbx.BuildConfig
@@ -18,7 +17,7 @@ import com.mhrgl.aipbx.service.FcmHelper
 import com.mhrgl.aipbx.util.AppLogManager
 import com.mhrgl.aipbx.util.FullScreenCallPrompt
 import com.mhrgl.aipbx.util.L10n
-import com.mhrgl.aipbx.util.SamsungPowerManagerHelper
+import com.mhrgl.aipbx.util.BatteryOptimizationHelper
 import kotlinx.coroutines.launch
 
 /** Features tab (DND, call forwarding, FCM sync, diagnostics, badges) extracted from DialerActivity. */
@@ -106,26 +105,9 @@ internal fun DialerActivity.setupFeaturesTab() {
     binding.btnLanguage.text = getString(R.string.language_current, L10n.displayName())
     binding.btnLanguage.setOnClickListener { L10n.showPicker(this) }
     binding.btnBatteryOptimization.setOnClickListener {
-        if (SamsungPowerManagerHelper.isSamsungDevice) {
-            AlertDialog.Builder(this)
-                .setTitle(getString(R.string.samsung_guide_title))
-                .setMessage(getString(R.string.samsung_guide_message))
-                .setPositiveButton(getString(R.string.btn_open_settings)) { _, _ ->
-                    SamsungPowerManagerHelper.openBatterySettings(this)
-                }
-                .setNegativeButton(getString(R.string.ui_close), null)
-                .show()
-        } else {
-            AlertDialog.Builder(this)
-                .setTitle(getString(R.string.battery_opt_title))
-                .setMessage(getString(R.string.battery_opt_msg))
-                .setPositiveButton(getString(R.string.btn_open_settings)) { _, _ ->
-                    SamsungPowerManagerHelper.openBatterySettings(this)
-                }
-                .setNegativeButton(getString(R.string.ui_close), null)
-                .show()
-        }
+        BatteryOptimizationHelper.showBatteryDialog(this)
     }
+    updateBatteryOptimizationButton()
 
     binding.btnFullScreenCalls.setOnClickListener {
         if (FullScreenCallPrompt.isAllowed(this)) {
@@ -160,6 +142,22 @@ internal fun DialerActivity.setupFeaturesTab() {
             AppLogManager.shareLogs(this@setupFeaturesTab, file)
         }
     }
+}
+
+/** Settings: live Android battery optimization status + OEM guidance trigger. */
+internal fun DialerActivity.updateBatteryOptimizationButton() {
+    val exempt = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this)
+    val extraOem = BatteryOptimizationHelper.hasExtraOemRestrictions()
+    binding.btnBatteryOptimization.text = getString(
+        when {
+            !exempt -> R.string.battery_status_restricted
+            extraOem -> R.string.battery_status_unrestricted_oem
+            else -> R.string.battery_status_unrestricted
+        }
+    )
+    val color = ContextCompat.getColor(this, if (exempt) R.color.primary else R.color.status_disconnected)
+    binding.btnBatteryOptimization.setTextColor(color)
+    binding.btnBatteryOptimization.strokeColor = ColorStateList.valueOf(color)
 }
 
 /** Settings: full-screen incoming calls status (Android 14+ only, see #7). */

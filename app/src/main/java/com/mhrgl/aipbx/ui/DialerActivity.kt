@@ -2,7 +2,7 @@ package com.mhrgl.aipbx.ui
 
 import com.mhrgl.aipbx.util.BatteryPrompt
 import com.mhrgl.aipbx.util.FullScreenCallPrompt
-import com.mhrgl.aipbx.util.SamsungPowerManagerHelper
+import com.mhrgl.aipbx.util.BatteryOptimizationHelper
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -13,7 +13,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
-import android.os.PowerManager
 import android.view.View
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -285,6 +284,7 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
     override fun onResume() {
         super.onResume()
         ChatWebSocketManager.instance.addListener(this)
+        updateBatteryOptimizationButton()
         updateFullScreenCallButton()
         updateFcmStatusUI()
         refreshVoicemailBadge()
@@ -312,8 +312,7 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
         val sleptInBackground = prefs.hasSleepingWarning
         prefs.hasSleepingWarning = false
         // At most once a week, and never once the app is exempt from battery optimisation.
-        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val exempt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm?.isIgnoringBatteryOptimizations(packageName) == true
+        val exempt = BatteryOptimizationHelper.isIgnoringBatteryOptimizations(this)
         val now = System.currentTimeMillis()
         if (sleptInBackground && !exempt && now - prefs.sleepingWarningShownAt > 7 * 24 * 3600 * 1000L) {
             prefs.sleepingWarningShownAt = now
@@ -321,7 +320,7 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
                 .setTitle(getString(R.string.bg_restricted_title))
                 .setMessage(getString(R.string.bg_restricted_msg))
                 .setPositiveButton(getString(R.string.btn_edit_settings)) { _, _ ->
-                    SamsungPowerManagerHelper.openBatterySettings(this)
+                    BatteryOptimizationHelper.showBatteryDialog(this)
                 }
                 .setNegativeButton(getString(R.string.btn_ok), null)
                 .show()

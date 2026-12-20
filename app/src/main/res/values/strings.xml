@@ -448,4 +448,23 @@
     <string name="agent_static_badge">Static</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_no_queues">No call center queues assigned to this extension.</string>
+    <string name="battery_status_restricted">Battery: restricted — tap to allow</string>
+    <string name="battery_status_unrestricted">Battery: unrestricted</string>
+    <string name="battery_status_unrestricted_oem">Battery: unrestricted (check device settings)</string>
+    <string name="battery_dialog_status_ok">Android battery status: Unrestricted ✓</string>
+    <string name="battery_dialog_status_restricted">Android battery status: Restricted — incoming calls may be missed while the screen is off.</string>
+    <string name="battery_btn_allow_now">Allow now</string>
+    <string name="battery_btn_device_settings">Device settings</string>
+    <string name="battery_btn_app_info">App info</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO Battery Settings</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS restricts background VoIP apps even after standard Android permission:\n\n1. Open \'Device settings\' and enable \'Autostart\' (Background autostart) for AiPBX.\n2. Open \'App info\' -&gt; \'Battery saver\' and select \'No restrictions\'.\n3. Do not swipe AiPBX away from Recent apps if you want instant calls.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor Battery Settings</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS can stop background apps when the screen turns off:\n\n1. Open \'Device settings\' (App launch) and find AiPBX.\n2. Turn OFF \'Manage automatically\'.\n3. Enable all three switches: \'Auto-launch\', \'Secondary launch\', and \'Run in background\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus Battery Settings</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS applies extra background power limits:\n\n1. Tap \'Allow now\' if restricted.\n2. Open \'App info\' -&gt; \'Battery usage\' and enable \'Allow background activity\' and \'Allow auto-launch\'.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO Battery Settings</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS stops apps when idle:\n\n1. Tap \'Allow now\' if restricted.\n2. Open \'Device settings\' and allow \'Autostart\' / \'High background power consumption\' for AiPBX.\n3. In \'App info\' -&gt; \'Battery\', select \'Unrestricted\'.</string>
+    <string name="battery_guide_asus_title">ASUS Battery Settings</string>
+    <string name="battery_guide_asus_msg">On ASUS devices:\n\n1. Open \'Device settings\' (Auto-start Manager) and allow AiPBX.\n2. In \'App info\' -&gt; \'Battery\', select \'Unrestricted\'.</string>
+    <string name="battery_guide_android14_msg">To avoid missing calls while the screen is off:\n\n1. Tap \'Allow now\' if restricted.\n2. Or open \'App info\' -&gt; \'App battery usage\', tap directly on the text \'Allow background usage\', and choose \'Unrestricted\'.</string>
 </resources>

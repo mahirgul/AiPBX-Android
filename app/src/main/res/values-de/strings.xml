@@ -446,4 +446,23 @@
     <string name="agent_status_ready">Bereit</string>
     <string name="agent_tab_title">Agent</string>
     <string name="agent_title">Callcenter-Agent</string>
+    <string name="battery_status_restricted">Akku: eingeschränkt — zum Erlauben tippen</string>
+    <string name="battery_status_unrestricted">Akku: uneingeschränkt</string>
+    <string name="battery_status_unrestricted_oem">Akku: uneingeschränkt (Geräteeinstellungen prüfen)</string>
+    <string name="battery_dialog_status_ok">Android-Akkustatus: Uneingeschränkt ✓</string>
+    <string name="battery_dialog_status_restricted">Android-Akkustatus: Eingeschränkt — bei ausgeschaltetem Bildschirm können Anrufe verpasst werden.</string>
+    <string name="battery_btn_allow_now">Jetzt erlauben</string>
+    <string name="battery_btn_device_settings">Geräteeinstellungen</string>
+    <string name="battery_btn_app_info">App-Info</string>
+    <string name="battery_guide_xiaomi_title">Xiaomi / Redmi / POCO Akku-Einstellungen</string>
+    <string name="battery_guide_xiaomi_msg">MIUI / HyperOS beendet Hintergrund-Apps trotz Standard-Freigabe:\n\n1. Öffnen Sie \'Geräteeinstellungen\' und aktivieren Sie \'Autostart\' für AiPBX.\n2. Öffnen Sie \'App-Info\' -&gt; \'Energiesparmodus\' und wählen Sie \'Keine Beschränkungen\'.\n3. Wischen Sie AiPBX nicht aus den letzten Apps weg.</string>
+    <string name="battery_guide_huawei_title">Huawei / Honor Akku-Einstellungen</string>
+    <string name="battery_guide_huawei_msg">EMUI / MagicOS kann Hintergrund-Apps bei gesperrtem Bildschirm stoppen:\n\n1. Öffnen Sie \'Geräteeinstellungen\' (App-Start) und suchen Sie AiPBX.\n2. Schalten Sie \'Automatisch verwalten\' AUS.\n3. Aktivieren Sie alle drei Schalter: \'Auto-Start\', \'Sekundärer Start\' und \'Im Hintergrund ausführen\'.</string>
+    <string name="battery_guide_oppo_title">Oppo / Realme / OnePlus Akku-Einstellungen</string>
+    <string name="battery_guide_oppo_msg">ColorOS / OxygenOS wendet zusätzliche Hintergrundlimits an:\n\n1. Tippen Sie auf \'Jetzt erlauben\', falls eingeschränkt.\n2. Aktivieren Sie unter \'App-Info\' -&gt; \'Akkunutzung\' die Optionen \'Hintergrundaktivität zulassen\' und \'Autostart zulassen\'.</string>
+    <string name="battery_guide_vivo_title">Vivo / iQOO Akku-Einstellungen</string>
+    <string name="battery_guide_vivo_msg">FuntouchOS / OriginOS stoppt Apps im Leerlauf:\n\n1. Tippen Sie auf \'Jetzt erlauben\', falls eingeschränkt.\n2. Erlauben Sie in den \'Geräteeinstellungen\' \'Autostart\' / \'Hohen Hintergrundverbrauch\' für AiPBX.\n3. Wählen Sie unter \'App-Info\' -&gt; \'Akku\' die Option \'Uneingeschränkt\'.</string>
+    <string name="battery_guide_asus_title">ASUS Akku-Einstellungen</string>
+    <string name="battery_guide_asus_msg">Auf ASUS-Geräten:\n\n1. Erlauben Sie AiPBX in den \'Geräteeinstellungen\' (Auto-Start-Manager).\n2. Wählen Sie unter \'App-Info\' -&gt; \'Akku\' die Option \'Uneingeschränkt\'.</string>
+    <string name="battery_guide_android14_msg">Damit Sie bei ausgeschaltetem Bildschirm keine Anrufe verpassen:\n\n1. Tippen Sie auf \'Jetzt erlauben\', falls eingeschränkt.\n2. Oder öffnen Sie \'App-Info\' -&gt; \'Akkunutzung der App\', tippen Sie direkt auf den Text \'Hintergrundnutzung zulassen\' und wählen Sie \'Uneingeschränkt\'.</string>
 </resources>
