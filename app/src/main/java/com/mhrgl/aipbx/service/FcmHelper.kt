@@ -12,6 +12,7 @@ import com.mhrgl.aipbx.data.ApiClient
 import com.mhrgl.aipbx.data.AppPreferences
 import com.mhrgl.aipbx.data.AuthSession
 import com.mhrgl.aipbx.model.PushConfig
+import com.mhrgl.aipbx.util.DiagnosticLogStore
 import java.util.concurrent.CopyOnWriteArraySet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +125,7 @@ object FcmHelper {
                 .build()
 
             getOrCreateFirebaseApp(context.applicationContext, options)
-            Log.i(TAG, "FirebaseApp dynamically initialized for project: $projectId")
+            DiagnosticLogStore.i(TAG, "FirebaseApp initialized for project: $projectId")
 
             // Fetch the registration token of the default app, now set up for this server's project
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
@@ -141,7 +142,7 @@ object FcmHelper {
                 }
                 if (task.isSuccessful && hasValidToken(task.result)) {
                     val token = task.result.trim()
-                    Log.i(TAG, "FCM registration token acquired: ${token.take(15)}...")
+                    DiagnosticLogStore.i(TAG, "FCM registration token acquired: ${token.take(15)}...")
                     prefs.fcmToken = token
                     notifyStatusChanged()
                     if (registerWithServer) {
@@ -149,13 +150,13 @@ object FcmHelper {
                     }
                     onTokenResult?.invoke(token)
                 } else {
-                    Log.w(TAG, "Failed to retrieve FCM registration token", task.exception)
+                    DiagnosticLogStore.w(TAG, "Failed to retrieve FCM registration token", task.exception)
                     notifyStatusChanged()
                     onTokenResult?.invoke(null)
                 }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error initializing dynamic FirebaseApp", e)
+            DiagnosticLogStore.e(TAG, "Error initializing dynamic FirebaseApp", e)
             notifyStatusChanged()
             onTokenResult?.invoke(null)
         }

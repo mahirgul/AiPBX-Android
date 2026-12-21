@@ -4,6 +4,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.mhrgl.aipbx.model.ChatMessage
 import com.mhrgl.aipbx.model.ChatConversation
+import com.mhrgl.aipbx.util.DiagnosticLogStore
 import kotlinx.coroutines.*
 import okhttp3.*
 import org.json.JSONObject
@@ -137,7 +138,7 @@ class ChatWebSocketManager private constructor() {
         isManuallyClosed = false
 
         // Auth token is sent in the Authorization header rather than the URL query string.
-        Log.i(TAG, "Connecting to Chat WS: $fullWsUrl")
+        DiagnosticLogStore.i(TAG, "Connecting to Chat WS: $fullWsUrl")
 
         val request = Request.Builder()
             .url(fullWsUrl)
@@ -209,7 +210,7 @@ class ChatWebSocketManager private constructor() {
         return object : WebSocketListener() {
             override fun onOpen(ws: WebSocket, response: Response) {
                 if (ws !== webSocket) return
-                Log.i(TAG, "Chat WebSocket connected successfully")
+                DiagnosticLogStore.i(TAG, "Chat WebSocket connected")
                 isConnecting = false
                 isConnected = true
                 reconnectAttempts = 0
@@ -347,11 +348,11 @@ class ChatWebSocketManager private constructor() {
             }
 
             override fun onClosing(ws: WebSocket, code: Int, reason: String) {
-                Log.i(TAG, "Chat WebSocket closing: $code / $reason")
+                DiagnosticLogStore.i(TAG, "Chat WebSocket closing: $code / $reason")
             }
 
             override fun onClosed(ws: WebSocket, code: Int, reason: String) {
-                Log.i(TAG, "Chat WebSocket closed: $code / $reason")
+                DiagnosticLogStore.i(TAG, "Chat WebSocket closed: $code / $reason")
                 // An old socket replaced (cancelled) by a new one: it must not disturb the state.
                 if (ws !== webSocket) return
                 isConnecting = false
@@ -362,7 +363,7 @@ class ChatWebSocketManager private constructor() {
             }
 
             override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
-                Log.w(TAG, "Chat WebSocket failure: ${t.message}")
+                DiagnosticLogStore.w(TAG, "Chat WebSocket failure (http=${response?.code ?: 0})", t)
                 if (ws !== webSocket) return
                 isConnecting = false
                 isConnected = false

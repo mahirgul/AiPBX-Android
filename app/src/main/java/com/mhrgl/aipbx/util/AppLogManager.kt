@@ -1,6 +1,7 @@
 package com.mhrgl.aipbx.util
 
 import com.mhrgl.aipbx.R
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -15,6 +16,8 @@ import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.mhrgl.aipbx.BuildConfig
 import com.mhrgl.aipbx.data.AppPreferences
+import com.mhrgl.aipbx.service.BackgroundModePolicy
+import com.mhrgl.aipbx.service.PbxForegroundService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
@@ -38,6 +41,21 @@ object AppLogManager {
         val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.getDefault())
         val now = dateFormat.format(Date())
 
+        val pushCfg = prefs.pushConfig
+        val pushSummary = when {
+            pushCfg == null -> "None"
+            pushCfg.enabled -> "Enabled (${pushCfg.provider})"
+            else -> "Disabled (${pushCfg.provider})"
+        }
+        val bgMode = if (BackgroundModePolicy.shouldUsePushWakeMode(prefs)) {
+            "Push-to-Wake (FCM)"
+        } else {
+            "Always-Connected"
+        }
+        val batteryExempt = runCatching {
+            if (BatteryOptimizationHelper.isIgnoringBatteryOptimizations(context)) "Yes" else "No"
+        }.getOrDefault("Unknown")
+
         sb.append("====================================================\n")
         sb.append("            AI PBX SYSTEM & DIAGNOSTIC REPORT         \n")
         sb.append("====================================================\n")
@@ -55,28 +73,93 @@ object AppLogManager {
         sb.append("Full Name        : ${prefs.fullName}\n")
         sb.append("WebSocket URL    : ${prefs.wsUrl}\n")
         sb.append("TURN Server      : ${prefs.turnUrl ?: "None"}\n")
+        sb.append("Push Config      : $pushSummary\n")
         sb.append("FCM Token        : ${if (!prefs.fcmToken.isNullOrEmpty()) "Present (${prefs.fcmToken?.take(15)}...)" else "None"}\n")
+        sb.append("Background Mode  : $bgMode (stayConnected=${prefs.stayConnected})\n")
+        sb.append("Battery Exempt   : $batteryExempt\n")
+        sb.append("Service Running  : ${if (PbxForegroundService.isServiceRunning) "Yes" else "No"}\n")
         sb.append("Network Type     : ${getActiveNetworkType(context)}\n")
         sb.append("====================================================\n\n")
 
+        sb.append("--- APP DIAGNOSTIC LOG (in-app, survives OEM logcat restrictions) ---\n")
+        val inAppLines = runCatching { DiagnosticLogStore.readRecentLines(1500) }.getOrDefault(emptyList())
+        if (inAppLines.isEmpty()) {
+            sb.append("(no in-app events recorded yet)\n")
+        } else {
+            for (entry in inAppLines) {
+                sb.append(entry).append("\n")
+            }
+        }
+        sb.append("\n")
+
+        appendLastCrash(context, sb)
+        appendRecentProcessExits(context, sb, dateFormat)
+
         sb.append("--- LOGCAT OUTPUT (recent events) ---\n")
 
+        val logcatSb = StringBuilder()
+        var process: Process? = null
         try {
             // Get the last 1500 lines from Logcat
-            val process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "1500"))
-            val reader = BufferedReader(InputStreamReader(process.inputStream))
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                sb.append(line).append("\n")
+            process = Runtime.getRuntime().exec(arrayOf("logcat", "-d", "-v", "time", "-t", "1500"))
+            BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
+                var line: String?
+                while (reader.readLine().also { line = it } != null) {
+                    logcatSb.append(line).append("\n")
+                }
             }
-            reader.close()
             process.waitFor()
         } catch (e: Exception) {
-            sb.append("Logcat read error: ${e.message}\n")
+            logcatSb.append("Logcat read error: ${e.message}\n")
             Log.e(TAG, "Logcat reading failed", e)
+        } finally {
+            runCatching { process?.destroy() }
+        }
+        val logcatText = logcatSb.toString()
+        sb.append(logcatText)
+        DiagnosticLogBuffer.detectVendorLogcatSuppression(logcatText)?.let { notice ->
+            sb.append("[Note] ").append(notice).append("\n")
         }
 
         sb.toString()
+    }
+
+    private fun appendLastCrash(context: Context, sb: StringBuilder) {
+        val crashFile = File(context.filesDir, "last_crash.txt")
+        if (!crashFile.isFile || !crashFile.canRead()) return
+        try {
+            val content = crashFile.readText(Charsets.UTF_8).trim()
+            if (content.isNotEmpty()) {
+                sb.append("--- LAST UNCAUGHT CRASH (last_crash.txt) ---\n")
+                sb.append(if (content.length > 8192) content.take(8192) + "\n...(truncated)" else content)
+                sb.append("\n\n")
+            }
+        } catch (_: Exception) {
+            // Ignore unreadable crash file
+        }
+    }
+
+    private fun appendRecentProcessExits(context: Context, sb: StringBuilder, dateFormat: SimpleDateFormat) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        try {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
+            val reasons = am.getHistoricalProcessExitReasons(context.packageName, 0, 5)
+            if (reasons.isEmpty()) return
+            sb.append("--- RECENT PROCESS EXITS (ApplicationExitInfo) ---\n")
+            for (info in reasons) {
+                val ts = dateFormat.format(Date(info.timestamp))
+                val reason = DiagnosticLogBuffer.formatExitReason(info.reason)
+                val desc = info.description?.let { DiagnosticLogBuffer.sanitize(it) }.orEmpty()
+                sb.append("$ts | reason=$reason (${info.reason}) | status=${info.status} | importance=${info.importance} | pss=${info.pss}KB")
+                if (desc.isNotEmpty()) {
+                    sb.append(" | desc=$desc")
+                }
+                sb.append("\n")
+            }
+            sb.append("\n")
+        } catch (_: Throwable) {
+            // Ignore if OS restricts exit history
+        }
     }
 
     /**

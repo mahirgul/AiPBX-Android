@@ -23,6 +23,7 @@ import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import com.mhrgl.aipbx.model.CallStatus
 import com.mhrgl.aipbx.model.ConnectionStatus
+import com.mhrgl.aipbx.util.DiagnosticLogStore
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
@@ -167,17 +168,17 @@ class SipWebRtcEngine(private val context: Context) {
                 // If an error lands here, something is really wrong and it must
                 // be visible; the log line is kept on purpose for diagnosis.
                 override fun onReceivedSslError(view: WebView?, handler: SslErrorHandler?, error: SslError?) {
-                    Log.e(TAG, "WebView SSL error (${error?.primaryError}) - load cancelled: ${error?.url}")
+                    DiagnosticLogStore.e(TAG, "WebView SSL error (${error?.primaryError}) - load cancelled: ${error?.url}")
                     handler?.cancel()
                 }
 
                 override fun onReceivedError(view: WebView?, errorCode: Int, description: String?, failingUrl: String?) {
-                    Log.e(TAG, "WebView error ($errorCode): $description on $failingUrl")
+                    DiagnosticLogStore.e(TAG, "WebView error ($errorCode): $description on $failingUrl")
                 }
 
                 override fun onRenderProcessGone(view: WebView?, detail: RenderProcessGoneDetail?): Boolean {
                     val crashed = detail?.didCrash() ?: false
-                    Log.e(TAG, "WebView render process gone! didCrash=$crashed. Recreating engine...")
+                    DiagnosticLogStore.e(TAG, "WebView render process gone! didCrash=$crashed. Recreating engine...")
                     isEngineReady = false
                     // The SIP stack lived in that process: nothing is registered any more.
                     currentConnectionStatus = ConnectionStatus.DISCONNECTED
@@ -216,7 +217,13 @@ class SipWebRtcEngine(private val context: Context) {
                 }
 
                 override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
-                    Log.d(TAG, "[WebView JS] ${consoleMessage?.message()} (line ${consoleMessage?.lineNumber()})")
+                    val msg = consoleMessage?.message() ?: return true
+                    val line = consoleMessage.lineNumber()
+                    when (consoleMessage.messageLevel()) {
+                        ConsoleMessage.MessageLevel.ERROR -> DiagnosticLogStore.e(TAG, "[WebView JS] $msg (line $line)")
+                        ConsoleMessage.MessageLevel.WARNING -> DiagnosticLogStore.w(TAG, "[WebView JS] $msg (line $line)")
+                        else -> DiagnosticLogStore.d(TAG, "[WebView JS] $msg (line $line)")
+                    }
                     return true
                 }
             }
@@ -224,9 +231,9 @@ class SipWebRtcEngine(private val context: Context) {
             wv.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
             wv.loadUrl("https://appassets.androidplatform.net/assets/phone_engine.html")
             webView = wv
-            Log.d(TAG, "Headless WebRTC engine initialized successfully with secure context")
+            DiagnosticLogStore.i(TAG, "Headless WebRTC engine initialized")
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to initialize WebView engine", e)
+            DiagnosticLogStore.e(TAG, "Failed to initialize WebView engine", e)
         }
     }
 
@@ -472,12 +479,12 @@ class SipWebRtcEngine(private val context: Context) {
     inner class AndroidBridge {
         @JavascriptInterface
         fun log(message: String) {
-            Log.d(TAG, "[JsSIP] $message")
+            DiagnosticLogStore.d(TAG, "[JsSIP] $message")
         }
 
         @JavascriptInterface
         fun onEngineReady() {
-            Log.d(TAG, "AndroidBridge.onEngineReady received from JS")
+            DiagnosticLogStore.i(TAG, "AndroidBridge.onEngineReady received from JS")
             triggerEngineReady()
         }
 
@@ -489,22 +496,25 @@ class SipWebRtcEngine(private val context: Context) {
                 "CONNECTING" -> ConnectionStatus.CONNECTING
                 else -> ConnectionStatus.DISCONNECTED
             }
+            if (currentConnectionStatus != connStatus) {
+                DiagnosticLogStore.i(TAG, "SIP status -> $connStatus (raw=$status)")
+            }
             currentConnectionStatus = connStatus
             handler.post { listener?.onConnectionStatusChanged(connStatus) }
         }
 
         @JavascriptInterface
         fun onStatusQueryResponse(isRegistered: Boolean, isConnected: Boolean) {
-            Log.d(TAG, "onStatusQueryResponse: isRegistered=$isRegistered, isConnected=$isConnected")
+            DiagnosticLogStore.d(TAG, "onStatusQueryResponse: isRegistered=$isRegistered, isConnected=$isConnected")
             if (isRegistered && currentConnectionStatus != ConnectionStatus.CONNECTED) {
                 currentConnectionStatus = ConnectionStatus.CONNECTED
                 handler.post { listener?.onConnectionStatusChanged(ConnectionStatus.CONNECTED) }
             } else if (!isConnected && currentConnectionStatus != ConnectionStatus.DISCONNECTED) {
-                Log.w(TAG, "Watchdog detected socket disconnected: updating to DISCONNECTED")
+                DiagnosticLogStore.w(TAG, "Watchdog detected socket disconnected: updating to DISCONNECTED")
                 currentConnectionStatus = ConnectionStatus.DISCONNECTED
                 handler.post { listener?.onConnectionStatusChanged(ConnectionStatus.DISCONNECTED) }
             } else if (!isRegistered && isConnected) {
-                Log.d(TAG, "Socket connected but SIP registering/not registered yet. Triggering reRegister() without dropping status.")
+                DiagnosticLogStore.d(TAG, "Socket connected but SIP not registered yet; triggering reRegister()")
                 reRegister()
             }
         }
@@ -529,6 +539,7 @@ class SipWebRtcEngine(private val context: Context) {
 
         @JavascriptInterface
         fun onIncomingCall(callerName: String, callerNumber: String) {
+            DiagnosticLogStore.i(TAG, "Incoming call received (video=$incomingHasVideo)")
             activeCallerName = callerName
             activeCallerNumber = callerNumber
             localRingbackAllowed = false
@@ -557,6 +568,7 @@ class SipWebRtcEngine(private val context: Context) {
 
         @JavascriptInterface
         fun onCallConfirmed() {
+            DiagnosticLogStore.i(TAG, "Call confirmed (ACTIVE)")
             if (currentCallStatus != CallStatus.ACTIVE) {
                 currentCallStatus = CallStatus.ACTIVE
                 handler.post { listener?.onCallStatusChanged(CallStatus.ACTIVE) }
@@ -574,7 +586,7 @@ class SipWebRtcEngine(private val context: Context) {
 
         @JavascriptInterface
         fun onCallEnded(cause: String) {
-            Log.d(TAG, "Call ended with cause: $cause")
+            DiagnosticLogStore.i(TAG, "Call ended: cause=$cause")
             localRingbackAllowed = false
             currentCallStatus = CallStatus.ENDED
             handler.post {
