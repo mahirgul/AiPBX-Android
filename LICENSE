@@ -1,0 +1,140 @@
+AiPBX Mobile Source-Available License 1.0
+
+Copyright (c) 2026 Mahir Gül. All rights reserved.
+
+This license governs the source code and related assets of the AiPBX mobile
+client software (the "Software"). The AiPBX server repository
+(https://github.com/mahirgul/AiPBX) is separately licensed under the MIT
+License; this mobile client repository is NOT licensed under MIT.
+
+-------------------------------------------------------------------------------
+1. PERMITTED USES (FREE — NO COMMERCIAL LICENSE REQUIRED)
+-------------------------------------------------------------------------------
+
+Subject to the restrictions in Section 2, you are granted a non-exclusive,
+non-transferable, revocable license to:
+
+  a) Official Store Applications:
+     Download, install, and use the official, unmodified AiPBX mobile
+     applications published by Mahir Gül on Google Play and the Apple App Store
+     for personal or business use with any AiPBX server, free of charge.
+
+  b) Inspection & Security Auditing:
+     Clone, view, read, and audit the source code of the Software.
+
+  c) Personal, Testing & Upstream Contribution Builds:
+     Modify and compile the Software locally for personal non-commercial use,
+     security evaluation, bug reproduction, testing, or preparing pull requests
+     and bug fixes to be contributed back to the official AiPBX repository.
+
+-------------------------------------------------------------------------------
+2. RESTRICTED USES (COMMERCIAL / WHITE-LABEL LICENSE REQUIRED)
+-------------------------------------------------------------------------------
+
+Unless you hold a separate written Commercial or White-Label License signed by
+Mahir Gül, you may NOT:
+
+  a) Rebrand or White-Label:
+     Modify the application name, branding, logos, icons, splash screens,
+     package/application/bundle identifier (e.g. com.mhrgl.AiPBX), UI branding,
+     or copyright/attribution notices to present or distribute the Software
+     under another name, product, or brand.
+
+  b) App Store & Public/Customer Distribution:
+     Publish, upload, or distribute compiled builds of the Software (modified
+     or unmodified, rebranded or not) to Google Play, the Apple App Store,
+     external TestFlight, enterprise/MDM customer distribution, or any
+     third-party app store or distribution channel.
+
+  c) Commercial VoIP / Managed Service Bundling:
+     Sell, resell, sublicense, rent, lease, or distribute custom or derivative
+     builds of the Software to third parties or customers as part of a
+     commercial VoIP, UCaaS, MSP, telecom, or hosted/managed PBX offering.
+
+  d) Trademarks:
+     Use the "AiPBX" name, logo, emblem, or trademarks to imply endorsement or
+     to distribute unofficial builds.
+
+-------------------------------------------------------------------------------
+3. STORE ACCOUNTS & PUSH NOTIFICATION INFRASTRUCTURE
+-------------------------------------------------------------------------------
+
+Commercial / White-Label licensees are responsible for maintaining their own
+distribution accounts (Apple Developer Program, Google Play Console) and their
+own push notification credentials and services (Firebase Cloud Messaging /
+Apple APNs & PushKit), unless explicitly covered by a separate written support
+or infrastructure agreement.
+
+-------------------------------------------------------------------------------
+4. COMMERCIAL & WHITE-LABEL LICENSING
+-------------------------------------------------------------------------------
+
+Commercial / White-Label licensing exists to help sustain the AiPBX project:
+fees are kept modest, and all revenue goes directly toward covering Apple
+Developer Program and Google Play costs, push infrastructure, and ongoing
+open-source development of AiPBX.
+
+If you would like to rebrand, white-label, or publish the AiPBX Android and/or
+iOS apps under your own name or distribute them as part of a commercial
+service, please contact Mahir Gül:
+
+  Email:   mahirgul@gmail.com
+  Website: https://mhrgl.com
+  GitHub:  https://github.com/mahirgul
+
+-------------------------------------------------------------------------------
+5. TERMINATION
+-------------------------------------------------------------------------------
+
+Your rights under this license terminate automatically without notice if you
+fail to comply with any of the restrictions in Section 2. Upon termination, you
+must cease all unauthorized distribution and remove any unauthorized store
+listings or builds of the Software.
+
+-------------------------------------------------------------------------------
+6. THIRD-PARTY OPEN-SOURCE COMPONENTS
+-------------------------------------------------------------------------------
+
+Third-party libraries bundled with or linked by the Software (such as JsSIP
+under the MIT License, and platform libraries such as AndroidX, OkHttp, Gson,
+Firebase SDK, and ZXing under the Apache License 2.0) remain licensed under
+their respective open-source licenses. Nothing in this license restricts your
+rights under those third-party licenses.
+
+-------------------------------------------------------------------------------
+7. DISCLAIMER OF WARRANTY & LIMITATION OF LIABILITY
+-------------------------------------------------------------------------------
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-------------------------------------------------------------------------------
+8. ADDITIONAL TELECOMMUNICATIONS, EMERGENCY CALLING & PRIVACY NOTICE
+-------------------------------------------------------------------------------
+
+1. NO EMERGENCY CALLING GUARANTEE (112 / 911 / 999 / E911):
+   The Software is a VoIP client and is NOT a certified public emergency
+   calling service. Network outages, battery optimization, OS background
+   restrictions, push delivery delays, SIP/WebRTC failures, or server
+   misconfigurations may prevent emergency calls from completing or from
+   transmitting accurate location information. Always maintain an independent
+   cellular or landline path for emergency services.
+
+2. TELECOM BILLING, SECURITY & TOLL FRAUD RESPONSIBILITY:
+   Connecting a mobile VoIP client to a PBX and PSTN / SIP trunks carries
+   inherent financial risk. The operator and users are solely responsible for
+   securing credentials, TLS certificates, server access, and outbound calling
+   permissions. The author shall not be liable for telecom charges, toll fraud,
+   or unauthorized call costs.
+
+3. CALL RECORDING & PRIVACY COMPLIANCE (GDPR / KVKK / PRIVACY LAWS):
+   Using the Software with server-side call recording, chat logging, push
+   notifications, or AI features processes personal communications data.
+   Operating in compliance with applicable telecommunications, wiretapping,
+   caller-consent, and data protection laws (including GDPR, KVKK, and local
+   regulations) is the sole responsibility of the system operator.

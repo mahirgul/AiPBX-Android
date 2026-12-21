@@ -141,6 +141,16 @@ AiPBX-Android/
 └── *.py, *.png                     # Play store screenshots and graphics
 ```
 
+## License & Commercial White-Label
+
+This repository is licensed under the **[AiPBX Mobile Source-Available License 1.0](LICENSE)** (the [AiPBX server](https://github.com/mahirgul/AiPBX) and [plugins](https://github.com/mahirgul/AiPBX-plugins) repositories remain MIT):
+
+- **Official store app — free for everyone:** Individuals and businesses may freely use the official AiPBX app published on Google Play and the Apple App Store with their own AiPBX server.
+- **Source code — open for inspection & contributions:** You may view, audit, and compile the source locally for personal use, testing, or contributing pull requests back upstream (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+- **Rebranding, white-label & store publishing — commercial license required:** Rebranding the app, changing the name/logo/package ID, publishing builds to Google Play or the Apple App Store, or distributing custom builds as part of a commercial VoIP/PBX service requires a **Commercial / White-Label License** from Mahir Gül. Commercial licensees use their own Google Play / Apple Developer accounts and Firebase/APNs push credentials.
+
+Licensing fees are kept modest and all revenue goes directly back into covering store/push costs and ongoing open-source development of AiPBX. For licensing inquiries, contact **Mahir Gül** at [mahirgul@gmail.com](mailto:mahirgul@gmail.com) or via [mhrgl.com](https://mhrgl.com).
+
 ## ☁️ Cloud Infrastructure Partner
 
 [![UpCloud](https://img.shields.io/badge/UpCloud-$250_Free_Credit-7b1fa2?style=flat&logo=cloud&logoColor=white)](https://signup.upcloud.com/?promo=affiliate-aipbx250&amp;utm_source=aipbx&amp;utm_medium=affiliate&amp;utm_campaign=affiliate-aipbx250)
