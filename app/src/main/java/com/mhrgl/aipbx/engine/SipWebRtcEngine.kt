@@ -50,6 +50,10 @@ class SipWebRtcEngine(private val context: Context) {
     var isEngineReady: Boolean = false
         private set
 
+    @Volatile
+    var isRestarting: Boolean = false
+        private set
+
     private var pendingRegisterAction: (() -> Unit)? = null
     private var lastRegisterAction: (() -> Unit)? = null
 
@@ -76,9 +80,10 @@ class SipWebRtcEngine(private val context: Context) {
         private set
 
     /**
-     * elapsedRealtime of the last successful REGISTER (JsSIP 'registered', which
-     * fires on every refresh). The watchdog compares it with the time of its own
-     * forced REGISTER to notice a JavaScript engine that stopped running.
+     * elapsedRealtime of the last successful REGISTER (initial JsSIP 'registered'
+     * or a 2xx REGISTER refresh confirmed via newTransaction in aipbx-sip-core.js).
+     * The watchdog compares it with the time of its own forced REGISTER to detect
+     * a frozen JavaScript engine or dead socket.
      */
     @Volatile
     var lastRegisteredMs: Long = 0L
@@ -231,8 +236,10 @@ class SipWebRtcEngine(private val context: Context) {
             wv.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
             wv.loadUrl("https://appassets.androidplatform.net/assets/phone_engine.html")
             webView = wv
+            isRestarting = false
             DiagnosticLogStore.i(TAG, "Headless WebRTC engine initialized")
         } catch (e: Exception) {
+            isRestarting = false
             DiagnosticLogStore.e(TAG, "Failed to initialize WebView engine", e)
         }
     }
@@ -284,19 +291,24 @@ class SipWebRtcEngine(private val context: Context) {
     /** [force]: send a REGISTER even when the engine believes it is registered (watchdog). */
     fun reRegister(force: Boolean = false) {
         handler.post {
+            if (!isEngineReady) return@post
             Log.d(TAG, "Triggering reRegister in WebView (force=$force)")
-            webView?.evaluateJavascript("reRegister($force);", null)
+            webView?.evaluateJavascript("if (typeof reRegister === 'function') reRegister($force);", null)
         }
     }
 
     /** The default network changed: a call in progress renews its ICE path (Wi-Fi <-> mobile). */
     fun onNetworkChanged() {
-        handler.post { webView?.evaluateJavascript("onNetworkChanged();", null) }
+        handler.post {
+            if (!isEngineReady) return@post
+            webView?.evaluateJavascript("if (typeof onNetworkChanged === 'function') onNetworkChanged();", null)
+        }
     }
 
     fun checkEngineStatus() {
         handler.post {
-            webView?.evaluateJavascript("checkEngineStatus();", null)
+            if (!isEngineReady) return@post
+            webView?.evaluateJavascript("if (typeof checkEngineStatus === 'function') checkEngineStatus();", null)
         }
     }
 
@@ -384,7 +396,12 @@ class SipWebRtcEngine(private val context: Context) {
      */
     fun restart(reason: String) {
         handler.post {
+            if (isRestarting) {
+                Log.d(TAG, "Restart already in progress; ignoring duplicate request ($reason)")
+                return@post
+            }
             Log.w(TAG, "Restarting the engine: $reason")
+            isRestarting = true
             isEngineReady = false
             pendingRegisterAction = null
             currentConnectionStatus = ConnectionStatus.DISCONNECTED
@@ -457,6 +474,7 @@ class SipWebRtcEngine(private val context: Context) {
 
     fun destroy() {
         handler.post {
+            isRestarting = false
             isEngineReady = false
             pendingRegisterAction = null
             lastRegisterAction = null

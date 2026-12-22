@@ -166,10 +166,15 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
      */
     private var registrationCheckForcedAt = 0L
     private val registrationCheck = Runnable {
-        val idle = engine.currentCallStatus == CallStatus.IDLE || engine.currentCallStatus == CallStatus.ENDED
-        if (prefs.isLoggedIn && idle && isNetworkAvailable
-            && engine.currentConnectionStatus == ConnectionStatus.CONNECTED
-            && engine.lastRegisteredMs < registrationCheckForcedAt) {
+        if (SipWatchdogPolicy.shouldRestartOnUnansweredRegister(
+                isLoggedIn = prefs.isLoggedIn,
+                isNetworkAvailable = isNetworkAvailable,
+                callStatus = engine.currentCallStatus,
+                connectionStatus = engine.currentConnectionStatus,
+                lastRegisteredMs = engine.lastRegisteredMs,
+                refreshForcedAtMs = registrationCheckForcedAt
+            )
+        ) {
             DiagnosticLogStore.w(TAG, "Watchdog: forced REGISTER got no answer in ${REGISTER_ANSWER_TIMEOUT_MS / 1000}s, restarting the engine")
             engine.restart("no REGISTER answer after the watchdog refresh")
         }
@@ -179,33 +184,47 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         try {
             if (prefs.isLoggedIn) {
                 checkAndRefreshToken()
-                if (!engine.isEngineReady) {
-                    DiagnosticLogStore.w(TAG, "Watchdog: Engine not ready, re-triggering connectSip()")
-                    connectSip()
-                } else if (engine.currentConnectionStatus == ConnectionStatus.DISCONNECTED) {
-                    DiagnosticLogStore.w(TAG, "Watchdog: Engine DISCONNECTED, re-triggering connectSip()")
-                    connectSip()
-                } else if (engine.currentConnectionStatus == ConnectionStatus.CONNECTING) {
-                    // In Doze the network is open only for a few seconds after this alarm;
-                    // waiting for a connect attempt that started without network (or got a
-                    // 503 while the PBX restarted) kept the app off the PBX until it was
-                    // opened again. Not registered for a while: connect now, in this window.
-                    val since = notRegisteredSinceMs
-                    if (since > 0L && SystemClock.elapsedRealtime() - since > CONNECTING_TIMEOUT_MS) {
-                        DiagnosticLogStore.w(TAG, "Watchdog: not registered for ${(SystemClock.elapsedRealtime() - since) / 1000}s while CONNECTING, reconnecting")
+                val now = SystemClock.elapsedRealtime()
+                when (
+                    SipWatchdogPolicy.decideAction(
+                        isEngineReady = engine.isEngineReady,
+                        connectionStatus = engine.currentConnectionStatus,
+                        nowElapsedMs = now,
+                        notRegisteredSinceMs = notRegisteredSinceMs,
+                        lastRegisteredMs = engine.lastRegisteredMs,
+                        refreshForcedAtMs = registrationCheckForcedAt,
+                        connectingTimeoutMs = CONNECTING_TIMEOUT_MS,
+                        registerAnswerTimeoutMs = REGISTER_ANSWER_TIMEOUT_MS
+                    )
+                ) {
+                    SipWatchdogPolicy.WatchdogAction.CONNECT -> {
+                        if (!engine.isEngineReady) {
+                            DiagnosticLogStore.w(TAG, "Watchdog: Engine not ready, re-triggering connectSip()")
+                        } else if (engine.currentConnectionStatus == ConnectionStatus.DISCONNECTED) {
+                            DiagnosticLogStore.w(TAG, "Watchdog: Engine DISCONNECTED, re-triggering connectSip()")
+                        } else {
+                            DiagnosticLogStore.w(TAG, "Watchdog: not registered for ${(now - notRegisteredSinceMs) / 1000}s while CONNECTING, reconnecting")
+                        }
                         connectSip()
-                    } else {
+                    }
+                    SipWatchdogPolicy.WatchdogAction.WAIT_CONNECTING -> {
                         DiagnosticLogStore.d(TAG, "Watchdog: Engine CONNECTING, waiting for outcome")
                     }
-                } else {
-                    // Refresh the registration for real: a socket that died silently (network
-                    // change, half-open TCP, PBX restart) otherwise still looks registered here.
-                    DiagnosticLogStore.d(TAG, "Watchdog: Engine CONNECTED, forcing REGISTER refresh")
-                    val forcedAt = SystemClock.elapsedRealtime()
-                    engine.reRegister(force = true)
-                    watchdogHandler.removeCallbacks(registrationCheck)
-                    registrationCheckForcedAt = forcedAt
-                    watchdogHandler.postDelayed(registrationCheck, REGISTER_ANSWER_TIMEOUT_MS)
+                    SipWatchdogPolicy.WatchdogAction.SKIP_REFRESH_IN_FLIGHT -> {
+                        Log.d(TAG, "Watchdog: forced REGISTER already in flight; skipping duplicate refresh")
+                    }
+                    SipWatchdogPolicy.WatchdogAction.SKIP_RECENT_REGISTER -> {
+                        Log.d(TAG, "Watchdog: registration confirmed ${(now - engine.lastRegisteredMs) / 1000}s ago; skipping redundant refresh")
+                    }
+                    SipWatchdogPolicy.WatchdogAction.FORCE_REGISTER -> {
+                        // Refresh the registration for real: a socket that died silently (network
+                        // change, half-open TCP, PBX restart) otherwise still looks registered here.
+                        DiagnosticLogStore.d(TAG, "Watchdog: Engine CONNECTED, forcing REGISTER refresh")
+                        engine.reRegister(force = true)
+                        watchdogHandler.removeCallbacks(registrationCheck)
+                        registrationCheckForcedAt = now
+                        watchdogHandler.postDelayed(registrationCheck, REGISTER_ANSWER_TIMEOUT_MS)
+                    }
                 }
                 connectChatWs()
             }
@@ -225,7 +244,13 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
 
     private val reconnectHandler = Handler(Looper.getMainLooper())
     private val reconnectRunnable = Runnable {
-        if (prefs.isLoggedIn && engine.currentConnectionStatus != ConnectionStatus.CONNECTED && isNetworkAvailable) {
+        if (SipWatchdogPolicy.shouldRunScheduledReconnect(
+                isLoggedIn = prefs.isLoggedIn,
+                isNetworkAvailable = isNetworkAvailable,
+                connectionStatus = engine.currentConnectionStatus,
+                isRestarting = engine.isRestarting
+            )
+        ) {
             Log.i(TAG, "Auto-reconnecting SIP (backoff delay was ${currentReconnectDelayMs}ms) (M14/M28)...")
             connectSip()
         }
@@ -438,6 +463,10 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
             }
             ACTION_WATCHDOG -> {
                 DiagnosticLogStore.d(TAG, "onStartCommand: ACTION_WATCHDOG")
+                // Keep the in-process watchdog synchronized with the AlarmManager
+                // watchdog so both clocks never fire back-to-back.
+                watchdogHandler.removeCallbacks(watchdogRunnable)
+                watchdogHandler.postDelayed(watchdogRunnable, WATCHDOG_INTERVAL_MS)
                 runWatchdogCheck()
             }
         }
@@ -513,7 +542,10 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         listeners.forEach { it.onConnectionStatusChanged(status) }
 
         if (status == ConnectionStatus.DISCONNECTED && prefs.isLoggedIn) {
-            if (isNetworkAvailable) {
+            if (engine.isRestarting) {
+                DiagnosticLogStore.d(TAG, "SIP DISCONNECTED during engine restart; waiting for restarted WebView")
+                reconnectHandler.removeCallbacks(reconnectRunnable)
+            } else if (isNetworkAvailable) {
                 DiagnosticLogStore.w(TAG, "SIP DISCONNECTED; scheduling reconnect in ${currentReconnectDelayMs}ms")
                 reconnectHandler.removeCallbacks(reconnectRunnable)
                 reconnectHandler.postDelayed(reconnectRunnable, currentReconnectDelayMs)
@@ -522,8 +554,15 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
             } else {
                 DiagnosticLogStore.w(TAG, "SIP DISCONNECTED while network unavailable; waiting for network")
             }
+        } else if (status == ConnectionStatus.CONNECTING) {
+            // An active handshake is underway; cancel any stale delayed reconnect so it
+            // cannot tear down the connecting UA if DNS/TLS takes >3s.
+            reconnectHandler.removeCallbacks(reconnectRunnable)
         } else if (status == ConnectionStatus.CONNECTED) {
             reconnectHandler.removeCallbacks(reconnectRunnable)
+            if (registrationCheckForcedAt > 0L && engine.lastRegisteredMs >= registrationCheckForcedAt) {
+                watchdogHandler.removeCallbacks(registrationCheck)
+            }
             currentReconnectDelayMs = INITIAL_RECONNECT_DELAY_MS
         }
     }
@@ -1073,6 +1112,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         const val ACTION_WATCHDOG = "com.mhrgl.aipbx.ACTION_WATCHDOG"
 
         fun start(context: Context) {
+            if (isServiceRunning) return
             val intent = Intent(context, PbxForegroundService::class.java)
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

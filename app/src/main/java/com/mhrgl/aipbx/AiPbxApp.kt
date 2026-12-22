@@ -102,8 +102,16 @@ class AiPbxApp : Application() {
                         pushWakeActive = pushWake
                     )
                 ) {
-                    DiagnosticLogStore.i("AiPbxApp", "Auto-starting PbxForegroundService (Always-Connected mode)")
-                    PbxForegroundService.start(this)
+                    // Android 12+ (API 31+) forbids startForegroundService() from Application.onCreate()
+                    // when the process wakes in the background (e.g., before BootReceiver or a push
+                    // receiver receives its exemption). Each entry point (onActivityStarted,
+                    // BootReceiver, ResurrectionReceiver, FCM) starts the service from an allowed context.
+                    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) {
+                        DiagnosticLogStore.i("AiPbxApp", "Auto-starting PbxForegroundService (Always-Connected mode)")
+                        PbxForegroundService.start(this)
+                    } else {
+                        DiagnosticLogStore.d("AiPbxApp", "Deferring PbxForegroundService start to launching component (API ${android.os.Build.VERSION.SDK_INT})")
+                    }
                 } else {
                     DiagnosticLogStore.i("AiPbxApp", "Push-to-Wake mode active; deferring service start until foreground/FCM")
                 }

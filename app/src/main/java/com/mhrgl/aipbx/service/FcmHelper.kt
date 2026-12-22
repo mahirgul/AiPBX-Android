@@ -124,8 +124,10 @@ object FcmHelper {
                 }
                 .build()
 
-            getOrCreateFirebaseApp(context.applicationContext, options)
-            DiagnosticLogStore.i(TAG, "FirebaseApp initialized for project: $projectId")
+            val created = getOrCreateFirebaseApp(context.applicationContext, options)
+            if (created) {
+                DiagnosticLogStore.i(TAG, "FirebaseApp initialized for project: $projectId")
+            }
 
             // Fetch the registration token of the default app, now set up for this server's project
             FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
@@ -142,7 +144,12 @@ object FcmHelper {
                 }
                 if (task.isSuccessful && hasValidToken(task.result)) {
                     val token = task.result.trim()
-                    DiagnosticLogStore.i(TAG, "FCM registration token acquired: ${token.take(15)}...")
+                    val changed = prefs.fcmToken != token
+                    if (changed) {
+                        DiagnosticLogStore.i(TAG, "FCM registration token acquired: ${token.take(15)}...")
+                    } else {
+                        Log.d(TAG, "FCM registration token unchanged: ${token.take(15)}...")
+                    }
                     prefs.fcmToken = token
                     notifyStatusChanged()
                     if (registerWithServer) {
@@ -171,7 +178,7 @@ object FcmHelper {
     private fun getOrCreateFirebaseApp(
         appContext: Context,
         options: FirebaseOptions
-    ): FirebaseApp {
+    ): Boolean {
         val existing = FirebaseApp.getApps(appContext).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }
         if (existing != null) {
             val opts = existing.options
@@ -180,11 +187,12 @@ object FcmHelper {
                 opts.projectId == options.projectId &&
                 (opts.gcmSenderId ?: "") == (options.gcmSenderId ?: "")
             ) {
-                return existing
+                return false
             }
             existing.delete()
         }
-        return FirebaseApp.initializeApp(appContext, options)
+        FirebaseApp.initializeApp(appContext, options)
+        return true
     }
 
     fun sendTokenToServer(
