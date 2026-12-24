@@ -1,11 +1,11 @@
 {
   "_comment": "'What's new' text for Google Play (max 500 characters per language). Update it with every new versionName; upload_to_play_console.py uses it only when 'version' matches the app's versionName, otherwise a neutral text.",
-  "version": "1.85.5",
+  "version": "1.85.6",
   "notes": {
-    "en-US": "• Fixed a SIP watchdog bug that restarted the WebRTC engine every 2 minutes even on healthy connections, improving call stability and battery life.\n• Synchronized background watchdogs and prevented reconnect timers from interrupting active SIP handshakes.\n• Fixed an early WebView startup race (onNetworkChanged) and Android 12–15 background service startup warnings.",
-    "tr-TR": "• Sağlıklı bağlantılarda bile WebRTC motorunun her 2 dakikada bir yeniden başlamasına yol açan SIP watchdog hatası giderildi; çağrı kararlılığı ve pil ömrü iyileştirildi.\n• Arka plan watchdog zamanlayıcıları senkronize edildi ve yeniden bağlanma döngülerinin devam eden SIP bağlantılarını kesmesi engellendi.\n• WebView başlangıç yarış durumu (onNetworkChanged) ve Android 12–15 arka plan servis uyarıları düzeltildi.",
-    "de-DE": "• SIP-Watchdog-Fehler behoben, der die WebRTC-Engine selbst bei stabiler Verbindung alle 2 Minuten neu startete – deutlich bessere Verbindungsstabilität und Akkulaufzeit.\n• Hintergrund-Watchdogs synchronisiert und verhindert, dass Reconnect-Timer laufende SIP-Verbindungsaufbauten abbrechen.\n• WebView-Startfehler (onNetworkChanged) sowie Hintergrunddienst-Warnungen unter Android 12–15 behoben.",
-    "es-ES": "• Corregido un error del watchdog SIP que reiniciaba el motor WebRTC cada 2 minutos incluso con conexión estable, mejorando la estabilidad de llamadas y la batería.\n• Sincronizados los watchdogs en segundo plano y evitado que los reconectadores interrumpan conexiones SIP en curso.\n• Corregida una condición de carrera al iniciar WebView (onNetworkChanged) y avisos del servicio en segundo plano en Android 12–15."
+    "en-US": "• Localized call-center break reasons: the agent panel and break picker now display translated break labels from AiPBX servers while preserving canonical break codes.\n• Full backwards compatibility with earlier AiPBX servers and safer parsing of partial agent status payloads.",
+    "tr-TR": "• Yerelleştirilmiş çağrı merkezi mola nedenleri: temsilci paneli ve mola seçici artık AiPBX sunucusundan gelen çevrilmiş mola etiketlerini gösterirken standart mola kodlarını korur.\n• Önceki AiPBX sunucu sürümleriyle tam geriye dönük uyumluluk ve eksik yanıt alanlarına karşı güçlendirilmiş ayrıştırma.",
+    "de-DE": "• Lokalisierte Callcenter-Pausengründe: Agentenpanel und Pausenauswahl zeigen nun übersetzte Pausenbezeichnungen vom AiPBX-Server an, während die kanonischen Pausencodes erhalten bleiben.\n• Volle Abwärtskompatibilität mit älteren AiPBX-Servern und robusteres Parsing von Agentenstatus-Antworten.",
+    "es-ES": "• Motivos de pausa localizados en el centro de llamadas: el panel de agente y el selector de pausas muestran ahora etiquetas traducidas desde el servidor AiPBX manteniendo los códigos canónicos.\n• Compatibilidad total con versiones anteriores del servidor AiPBX y análisis más seguro del estado del agente."
   },
   "fallback": {
     "en-US": "Bug fixes and improvements.",
