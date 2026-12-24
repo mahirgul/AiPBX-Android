@@ -11,12 +11,13 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.AppPreferences
+import com.mhrgl.aipbx.util.DiagnosticLogStore
 
 class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
 
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        Log.i(TAG, "New FCM Token received: ${token.take(15)}...")
+        DiagnosticLogStore.i(TAG, "New FCM Token received: ${token.take(15)}...")
         val prefs = AppPreferences.getInstance(this)
         if (prefs.pushConfig?.let { it.enabled && it.provider == "fcm" } != true) return
         val session = prefs.sessionSnapshot() ?: return
@@ -39,11 +40,11 @@ class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
             && sender != pushConfig.fcmSenderId) return
         val data = remoteMessage.data
         val action = data["action"] ?: "incoming_call"
-        Log.i(TAG, "FCM Message received from: ${remoteMessage.from}, action=$action")
+        DiagnosticLogStore.i(TAG, "FCM received: action=$action")
 
         when (action) {
             "incoming_call" -> {
-                Log.i(TAG, "Waking up PbxForegroundService for incoming call...")
+                DiagnosticLogStore.i(TAG, "Waking up PbxForegroundService for incoming_call push")
 
                 // Ensure foreground service is running and reconnects SIP to receive the incoming INVITE
                 PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_FCM_WAKE)
