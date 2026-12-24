@@ -193,6 +193,13 @@ data class AgentQueueItem(
     @SerializedName("waiting_count") val waitingCount: Int = 0
 )
 
+data class AgentPauseReasonOption(
+    @SerializedName("value") val value: String? = null,
+    @SerializedName("reason_key") val reasonKey: String? = null,
+    @SerializedName("label") val label: String? = null,
+    @SerializedName("icon") val icon: String? = null
+)
+
 data class AgentStatusResponse(
     @SerializedName("success") val success: Boolean,
     @SerializedName("can_operate") val canOperate: Boolean = false,
@@ -200,10 +207,12 @@ data class AgentStatusResponse(
     @SerializedName("is_logged_in") val isLoggedIn: Boolean = false,
     @SerializedName("is_paused") val isPaused: Boolean = false,
     @SerializedName("pause_reason") val pauseReason: String? = null,
+    @SerializedName("pause_reason_label") val pauseReasonLabel: String? = null,
     @SerializedName("pause_duration") val pauseDuration: Int = 0,
-    @SerializedName("queues") val queues: List<AgentQueueItem> = emptyList(),
-    @SerializedName("reasons") val reasons: List<String> = emptyList(),
-    @SerializedName("reason_icons") val reasonIcons: Map<String, String> = emptyMap(),
+    @SerializedName("queues") val queues: List<AgentQueueItem>? = emptyList(),
+    @SerializedName("reasons") val reasons: List<String>? = emptyList(),
+    @SerializedName("reason_icons") val reasonIcons: Map<String, String>? = emptyMap(),
+    @SerializedName("reason_options") val reasonOptions: List<AgentPauseReasonOption>? = null,
     @SerializedName("message") val message: String? = null,
     @SerializedName("error") val error: String? = null
 )

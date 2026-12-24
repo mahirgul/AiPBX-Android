@@ -3,6 +3,7 @@ package com.mhrgl.aipbx.ui
 import androidx.lifecycle.lifecycleScope
 import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.model.AgentStatusResponse
+import com.mhrgl.aipbx.util.AgentPauseReasons
 import kotlinx.coroutines.launch
 
 /** Call-center agent queue/pause panel helpers extracted from DialerActivity. */
@@ -17,7 +18,7 @@ internal fun DialerActivity.syncAgentStatus() {
 }
 
 internal fun DialerActivity.renderAgentPanel(res: AgentStatusResponse) {
-    val visibleQueues = res.queues.filter { it.assigned || it.inQueue }
+    val visibleQueues = res.queues.orEmpty().filter { it.assigned || it.inQueue }
     val isAuthorized = res.canOperate || visibleQueues.isNotEmpty()
     binding.btnAgentHeader.visibility = if (isAuthorized) android.view.View.VISIBLE else android.view.View.GONE
     binding.cardAgentPanel.visibility = android.view.View.VISIBLE
@@ -34,7 +35,7 @@ internal fun DialerActivity.renderAgentPanel(res: AgentStatusResponse) {
     binding.tvAgentEmpty.visibility = if (visibleQueues.isEmpty()) android.view.View.VISIBLE else android.view.View.GONE
 
     binding.tvAgentStatus.text = when {
-        res.isPaused -> getString(R.string.agent_status_paused, res.pauseReason ?: "Break")
+        res.isPaused -> getString(R.string.agent_status_paused, AgentPauseReasons.resolveActivePauseLabel(res))
         res.isLoggedIn -> getString(R.string.agent_status_ready)
         else -> getString(R.string.agent_status_offline)
     }
@@ -87,16 +88,13 @@ internal fun DialerActivity.renderAgentPanel(res: AgentStatusResponse) {
 }
 
 internal fun DialerActivity.showAgentPauseReasonDialog(res: AgentStatusResponse) {
-    val reasons = if (res.reasons.isNotEmpty()) res.reasons else listOf("Break")
-    val labels = reasons.map { r ->
-        val icon = res.reasonIcons[r] ?: ""
-        if (icon.isNotEmpty()) "$icon $r" else r
-    }.toTypedArray()
+    val options = AgentPauseReasons.resolveOptions(res)
+    val labels = options.map { it.displayText() }.toTypedArray()
 
     androidx.appcompat.app.AlertDialog.Builder(this)
         .setTitle(R.string.agent_pick_reason)
         .setItems(labels) { _, idx ->
-            performAgentAction("pause", reason = reasons[idx])
+            performAgentAction("pause", reason = options[idx].value)
         }
         .setNegativeButton(android.R.string.cancel, null)
         .show()
