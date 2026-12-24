@@ -12,6 +12,14 @@ transport, test fallback to WSS when UDP 443 is unavailable, and verify the
 fallback creates a single SIP registration and call. Measure call interruption
 on Wi-Fi to mobile transitions and compare jitter and latency on lossy networks.
 
+## WhatsApp plugin integration
+
+Planned for a future feature cycle (tracked in
+[#9](https://github.com/mahirgul/AiPBX-Android/issues/9)): add a dedicated
+WhatsApp messaging view to the mobile app backed by the portal's existing
+WhatsApp plugin / Meta Cloud API endpoints, including conversation threads and
+attachments for agents working on the go.
+
 Open proposals belong in [Ideas](IDEAS.md).
 
 ## Code maintenance
