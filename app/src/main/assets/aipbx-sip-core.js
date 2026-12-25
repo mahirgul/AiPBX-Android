@@ -1052,6 +1052,7 @@ function initUA(wsUrl, sipUsername, password, domain, displayName, turnUrl, turn
             if (ua !== thisUa) return;
             uaState = "DISCONNECTED";
             log("SIP WebSocket disconnected");
+            endStaleIncomingSession("SIP WebSocket disconnected");
             bridgeCall("onStatusChanged", "DISCONNECTED");
         });
 
@@ -1204,11 +1205,11 @@ function bindSessionEvents(session) {
     }
 
     session.on('ended', function(e) {
-        onSessionFinished("ended", (e && e.cause) ? String(e.cause) : "ENDED");
+        onSessionFinished("ended", session.aipbxEndCause || ((e && e.cause) ? String(e.cause) : "ENDED"));
     });
 
     session.on('failed', function(e) {
-        onSessionFinished("failed", (e && e.cause) ? String(e.cause) : "FAILED");
+        onSessionFinished("failed", session.aipbxEndCause || ((e && e.cause) ? String(e.cause) : "FAILED"));
     });
 
     session.on('peerconnection', function(data) {
@@ -1216,6 +1217,43 @@ function bindSessionEvents(session) {
             attachPeerConnectionHandlers(data.peerconnection, session);
         }
     });
+}
+
+/**
+ * An incoming call that is still ringing belongs to the socket its INVITE came
+ * on. When that socket closes, Asterisk can no longer reach it: its CANCEL (or
+ * BYE) goes to the dead flow and a later answer over the new socket matches no
+ * dialog. Left alone the session rings forever and "answering" it leaves the
+ * call screen on ringing. End it locally so native code stops the ringing and
+ * clears the incoming notification. An answered call is not touched: its media
+ * survives a socket change (ICE restart logic above).
+ */
+function endStaleIncomingSession(reason) {
+    var s = currentSession;
+    if (!s || s.direction !== 'incoming') return;
+    if (typeof s.isEnded === 'function' && s.isEnded()) return;
+    if (typeof s.isEstablished === 'function' && s.isEstablished()) return;
+    if (typeof s.isInProgress === 'function' && !s.isInProgress()) return;
+    log("Ending unanswered incoming call: " + reason);
+    answerToken++;
+    if (answeringSession === s) answeringSession = null;
+    s.aipbxEndCause = "TRANSPORT_LOST";
+    try {
+        // Fires 'failed' (cause Rejected locally): onSessionFinished cleans up
+        // and reports TRANSPORT_LOST to native. Sending the 480 response fails
+        // on the closed socket; that is expected and harmless.
+        s.terminate({ status_code: 480, reason_phrase: 'Temporarily Unavailable' });
+    } catch (e) {
+        unmarkSessionPendingIceRestart(s);
+        if (answeringSession === s) answeringSession = null;
+        if (currentSession === s) {
+            clearTimeout(holdRetryTimer);
+            holdRetryTimer = null;
+            cleanupMedia(s);
+            currentSession = null;
+            bridgeCall("onCallEnded", "TRANSPORT_LOST");
+        }
+    }
 }
 
 function makeCall(target, domain, turnUrl, turnUser, turnPass, video) {

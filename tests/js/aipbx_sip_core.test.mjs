@@ -103,6 +103,7 @@ function makeSession(opts = {}) {
         renegotiateCalls: 0,
         isEnded: () => ended,
         isEstablished: () => established,
+        isInProgress: () => !ended && !established,
         isOnHold: () => ({ local: heldLocal, remote: false }),
         on(ev, fn) {
             if (!listeners.has(ev)) listeners.set(ev, new Set());
@@ -117,9 +118,13 @@ function makeSession(opts = {}) {
         },
         terminate(arg) {
             this.terminateCalls.push(arg);
+            if (opts.terminateThrows) throw opts.terminateThrows;
             if (ended) throw new Error('InvalidStateError');
             ended = true;
-            if (!opts.manualEndEvent) this.emit('ended', { cause: 'Terminated' });
+            if (!opts.manualEndEvent) {
+                const ev = (this.direction === 'incoming' && !established) ? 'failed' : 'ended';
+                this.emit(ev, { cause: ev === 'failed' ? 'Rejected' : 'Terminated' });
+            }
         },
         answer(arg) {
             this.answerCalls.push(arg);
@@ -529,4 +534,96 @@ test('hasActiveRemoteAudioSdp rejects port-0, recvonly, inactive, and RFC 2543 0
     assert.equal(h.ctx.hasActiveRemoteAudioSdp('v=0\r\nc=IN IP4 1.2.3.4\r\nm=audio 0 RTP/AVP 0\r\na=sendrecv\r\n'), false);
     assert.equal(h.ctx.hasActiveRemoteAudioSdp('v=0\r\nc=IN IP4 1.2.3.4\r\nm=audio 4000 RTP/AVP 0\r\na=recvonly\r\n'), false);
     assert.equal(h.ctx.hasActiveRemoteAudioSdp('v=0\r\nc=IN IP4 0.0.0.0\r\nm=audio 4000 RTP/AVP 0\r\na=sendrecv\r\n'), false);
+});
+
+test('UA disconnected ends unanswered incoming call with TRANSPORT_LOST and spares answered/outgoing calls', async () => {
+    // 1. Unanswered ringing incoming call terminates with 480 and reports TRANSPORT_LOST before DISCONNECTED
+    {
+        const h = createHarness();
+        h.ctx.initUA('wss://pbx.example/ws', '1001', 'pw', 'pbx.example', 'Alice', '', '', '');
+        const ua1 = h.uaInstances[0];
+        const incoming = makeSession({ direction: 'incoming', established: false });
+        ua1.emit('newRTCSession', { session: incoming, request: {} });
+        h.bridgeCalls.length = 0;
+
+        ua1.emit('disconnected');
+        assert.equal(incoming.terminateCalls.length, 1);
+        assert.deepEqual(plain(incoming.terminateCalls[0]), { status_code: 480, reason_phrase: 'Temporarily Unavailable' });
+        assert.equal(vm.runInContext('currentSession', h.ctx), null);
+        const endedIdx = h.bridgeCalls.findIndex(c => c[0] === 'onCallEnded' && c[1] === 'TRANSPORT_LOST');
+        const discIdx = h.bridgeCalls.findIndex(c => c[0] === 'onStatusChanged' && c[1] === 'DISCONNECTED');
+        assert.ok(endedIdx >= 0, 'Must emit onCallEnded("TRANSPORT_LOST")');
+        assert.ok(discIdx > endedIdx, 'onCallEnded("TRANSPORT_LOST") must precede onStatusChanged("DISCONNECTED")');
+    }
+
+    // 2. Pending answerCall() getUserMedia stream is discarded cleanly if socket drops before answer()
+    {
+        let resolveGum = null;
+        const track = makeTrack('audio', 'a-pending');
+        const h = createHarness({
+            getUserMedia: () => new Promise(res => { resolveGum = () => res(makeStream([track])); }),
+        });
+        h.ctx.initUA('wss://pbx.example/ws', '1001', 'pw', 'pbx.example', 'Alice', '', '', '');
+        const ua1 = h.uaInstances[0];
+        const incoming = makeSession({ direction: 'incoming', established: false });
+        ua1.emit('newRTCSession', { session: incoming, request: {} });
+        h.ctx.answerCall(false);
+        h.bridgeCalls.length = 0;
+
+        ua1.emit('disconnected');
+        assert.equal(vm.runInContext('currentSession', h.ctx), null);
+        assert.equal(vm.runInContext('answeringSession', h.ctx), null);
+        assert.ok(h.bridgeCalls.some(c => c[0] === 'onCallEnded' && c[1] === 'TRANSPORT_LOST'));
+
+        resolveGum();
+        await new Promise(r => setImmediate(r));
+        assert.equal(incoming.answerCalls.length, 0, 'Must not answer terminated incoming session');
+        assert.equal(track.stopped, true, 'Discarded getUserMedia track must be stopped');
+    }
+
+    // 3. Established (answered) incoming call is NOT terminated on UA disconnected (ICE restart owns it)
+    {
+        const h = createHarness();
+        h.ctx.initUA('wss://pbx.example/ws', '1001', 'pw', 'pbx.example', 'Alice', '', '', '');
+        const ua1 = h.uaInstances[0];
+        const answered = makeSession({ direction: 'incoming', established: true });
+        vm.runInContext('currentSession = __s; bindSessionEvents(__s);', Object.assign(h.ctx, { __s: answered }));
+        h.bridgeCalls.length = 0;
+
+        ua1.emit('disconnected');
+        assert.equal(answered.terminateCalls.length, 0);
+        assert.equal(vm.runInContext('currentSession === __s', h.ctx), true);
+        assert.equal(h.bridgeCalls.some(c => c[0] === 'onCallEnded'), false);
+    }
+
+    // 4. Outgoing ringing call is NOT terminated by endStaleIncomingSession
+    {
+        const h = createHarness();
+        h.ctx.initUA('wss://pbx.example/ws', '1001', 'pw', 'pbx.example', 'Alice', '', '', '');
+        const ua1 = h.uaInstances[0];
+        const outgoing = makeSession({ direction: 'outgoing', established: false });
+        vm.runInContext('currentSession = __s; bindSessionEvents(__s);', Object.assign(h.ctx, { __s: outgoing }));
+        h.bridgeCalls.length = 0;
+
+        ua1.emit('disconnected');
+        assert.equal(outgoing.terminateCalls.length, 0);
+        assert.equal(vm.runInContext('currentSession === __s', h.ctx), true);
+        assert.equal(h.bridgeCalls.some(c => c[0] === 'onCallEnded'), false);
+    }
+
+    // 5. Fallback cleanup still fires TRANSPORT_LOST once if session.terminate() throws
+    {
+        const h = createHarness();
+        h.ctx.initUA('wss://pbx.example/ws', '1001', 'pw', 'pbx.example', 'Alice', '', '', '');
+        const ua1 = h.uaInstances[0];
+        const incoming = makeSession({ direction: 'incoming', established: false, terminateThrows: new Error('socket closed') });
+        ua1.emit('newRTCSession', { session: incoming, request: {} });
+        h.bridgeCalls.length = 0;
+
+        ua1.emit('disconnected');
+        assert.equal(vm.runInContext('currentSession', h.ctx), null);
+        const endedCalls = h.bridgeCalls.filter(c => c[0] === 'onCallEnded');
+        assert.equal(endedCalls.length, 1);
+        assert.equal(endedCalls[0][1], 'TRANSPORT_LOST');
+    }
 });

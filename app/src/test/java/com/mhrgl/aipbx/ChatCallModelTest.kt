@@ -147,5 +147,9 @@ class ChatCallModelTest {
             "JsSIP UA must set contact_uri literal IPv4 to avoid Asterisk .invalid DNS errors",
             js.contains("@192.0.2.1;transport=ws")
         )
+        assertTrue(
+            "An unanswered incoming call must end when its SIP socket closes (issue #10)",
+            js.contains("endStaleIncomingSession(\"SIP WebSocket disconnected\")")
+        )
     }
 }
