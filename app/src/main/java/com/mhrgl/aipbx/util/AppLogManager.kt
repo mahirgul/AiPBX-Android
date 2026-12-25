@@ -105,7 +105,7 @@ object AppLogManager {
             BufferedReader(InputStreamReader(process.inputStream)).use { reader ->
                 var line: String?
                 while (reader.readLine().also { line = it } != null) {
-                    logcatSb.append(line).append("\n")
+                    logcatSb.append(DiagnosticLogBuffer.sanitize(line!!)).append("\n")
                 }
             }
             process.waitFor()
@@ -130,8 +130,9 @@ object AppLogManager {
         try {
             val content = crashFile.readText(Charsets.UTF_8).trim()
             if (content.isNotEmpty()) {
+                val safe = DiagnosticLogBuffer.sanitize(content)
                 sb.append("--- LAST UNCAUGHT CRASH (last_crash.txt) ---\n")
-                sb.append(if (content.length > 8192) content.take(8192) + "\n...(truncated)" else content)
+                sb.append(if (safe.length > 8192) safe.take(8192) + "\n...(truncated)" else safe)
                 sb.append("\n\n")
             }
         } catch (_: Exception) {

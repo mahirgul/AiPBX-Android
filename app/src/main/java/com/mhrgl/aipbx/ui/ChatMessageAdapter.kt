@@ -11,6 +11,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.FileProvider
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.mhrgl.aipbx.R
@@ -20,6 +22,7 @@ import com.mhrgl.aipbx.model.parseChatCallMeta
 import com.mhrgl.aipbx.util.MediaUrls
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -315,8 +318,17 @@ class ChatMessageAdapter(
          * then opens via FileProvider without leaking session token in intent URL.
          */
         private fun openSecureAttachment(context: Context, fileUrl: String, fileName: String) {
+            val blockedExts = setOf("apk", "xapk", "apks", "aab", "html", "htm", "xhtml", "svg", "svgz", "js", "mjs", "xml", "sh", "dex", "jar", "exe", "bat", "cmd", "msi")
+            val rawExt = fileName.substringAfterLast('.', "").lowercase()
+            if (rawExt in blockedExts) {
+                Toast.makeText(context, context.getString(R.string.err_file_read), Toast.LENGTH_SHORT).show()
+                return
+            }
             val token = tokenProvider()
-            CoroutineScope(Dispatchers.Main).launch {
+            val maxAttachmentBytes = 25L * 1024L * 1024L
+            val scope = (context as? LifecycleOwner)?.lifecycleScope
+                ?: CoroutineScope(Dispatchers.Main + SupervisorJob())
+            scope.launch {
                 try {
                     val targetFile = withContext(Dispatchers.IO) {
                         val fileHash = (fileUrl.hashCode().toLong() and 0xFFFFFFFFL).toString(16)
@@ -325,13 +337,14 @@ class ChatMessageAdapter(
                         val file = File(dir, safeName)
                         if (!file.exists() || file.length() == 0L) {
                             val tempFile = File(dir, "${safeName}_${System.currentTimeMillis()}_${java.util.UUID.randomUUID().toString().take(6)}.part")
+                            var conn: HttpURLConnection? = null
                             try {
                                 val parsedUrl = URL(fileUrl)
                                 val hasToken = !token.isNullOrEmpty()
                                 if (hasToken && !parsedUrl.protocol.equals("https", ignoreCase = true)) {
                                     throw IllegalStateException("Refusing to send auth token over non-HTTPS URL")
                                 }
-                                val conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
+                                conn = (parsedUrl.openConnection() as HttpURLConnection).apply {
                                     connectTimeout = 15000
                                     readTimeout = 30000
                                     instanceFollowRedirects = !hasToken
@@ -343,9 +356,22 @@ class ChatMessageAdapter(
                                 if (code !in 200..299) {
                                     throw IllegalStateException("HTTP error $code while downloading attachment")
                                 }
+                                if (conn.contentLengthLong > maxAttachmentBytes) {
+                                    throw IllegalStateException("Attachment exceeds 25 MB limit")
+                                }
                                 conn.inputStream.use { input ->
                                     FileOutputStream(tempFile).use { output ->
-                                        input.copyTo(output)
+                                        val buf = ByteArray(8192)
+                                        var total = 0L
+                                        while (true) {
+                                            val read = input.read(buf)
+                                            if (read == -1) break
+                                            total += read
+                                            if (total > maxAttachmentBytes) {
+                                                throw IllegalStateException("Attachment exceeds 25 MB limit")
+                                            }
+                                            output.write(buf, 0, read)
+                                        }
                                     }
                                 }
                                 if (tempFile.length() == 0L) {
@@ -359,19 +385,30 @@ class ChatMessageAdapter(
                             } catch (e: Exception) {
                                 tempFile.delete()
                                 throw e
+                            } finally {
+                                runCatching { conn?.disconnect() }
                             }
                         }
                         file
                     }
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", targetFile)
-                    val ext = MimeTypeMap.getFileExtensionFromUrl(targetFile.name)
-                    val mime = if (!ext.isNullOrEmpty()) MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase()) else null
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, mime ?: "*/*")
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    val ext = MimeTypeMap.getFileExtensionFromUrl(targetFile.name)?.lowercase().orEmpty()
+                    val mime = if (ext.isNotEmpty() && ext !in blockedExts) {
+                        MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                    } else null
+                    val safeMime = if (mime != null && !mime.contains("android.package-archive") && !mime.contains("html") && !mime.contains("svg")) {
+                        mime
+                    } else {
+                        "application/octet-stream"
                     }
-                    context.startActivity(intent)
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, safeMime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    val chooser = Intent.createChooser(intent, targetFile.name).apply {
+                        if (context !is android.app.Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(chooser)
                 } catch (e: Exception) {
                     Toast.makeText(context, context.getString(R.string.err_file_read), Toast.LENGTH_SHORT).show()
                 }

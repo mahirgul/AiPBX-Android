@@ -24,12 +24,7 @@ object FullScreenCallPrompt {
     fun isAllowed(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return true
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return true
-        val allowed = nm.canUseFullScreenIntent() || Settings.canDrawOverlays(context)
-        val prefs = AppPreferences.getInstance(context)
-        if (prefs.fullScreenUserAllowed != allowed) {
-            prefs.fullScreenUserAllowed = allowed
-        }
-        return allowed
+        return nm.canUseFullScreenIntent()
     }
 
     /** Only Android 14+ has the switch, older versions need no button. */

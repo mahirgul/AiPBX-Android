@@ -5,11 +5,14 @@ import android.graphics.BitmapFactory
 import android.util.LruCache
 import android.widget.ImageView
 import kotlinx.coroutines.*
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
 object SimpleImageLoader {
+
+    private const val MAX_IMAGE_BYTES = 10 * 1024 * 1024 // 10 MiB hard cap
 
     private val maxMemory = (Runtime.getRuntime().maxMemory() / 1024).toInt()
     private val cacheSize = maxMemory / 8
@@ -42,6 +45,7 @@ object SimpleImageLoader {
         onDone: ((Boolean) -> Unit)? = null
     ) {
         imageView.tag = urlStr
+        val appContext = imageView.context.applicationContext
 
         // The same address may be requested at different resolutions (list / full screen).
         val cacheKey = "$urlStr@$maxDim"
@@ -56,8 +60,9 @@ object SimpleImageLoader {
 
         scope.launch {
             val bitmap = withContext(Dispatchers.IO) {
-                downloadBitmap(urlStr, authToken, maxDim)
-                    ?: fallbackUrl?.let { downloadBitmap(it, authToken, maxDim) }
+                val allowedServer = runCatching { AppPreferences.getInstance(appContext).serverUrl }.getOrNull()
+                downloadBitmap(urlStr, authToken, allowedServer, maxDim)
+                    ?: fallbackUrl?.let { downloadBitmap(it, authToken, allowedServer, maxDim) }
             }
             if (bitmap != null) memoryCache.put(cacheKey, bitmap)
             if (imageView.tag == urlStr) {
@@ -67,37 +72,64 @@ object SimpleImageLoader {
         }
     }
 
-    private fun downloadBitmap(urlStr: String, authToken: String?, maxDim: Int): Bitmap? {
+    private fun isSameOrigin(target: URL, serverUrl: String?): Boolean {
+        if (serverUrl.isNullOrBlank()) return false
+        val base = runCatching { URL(serverUrl) }.getOrNull() ?: return false
+        val targetPort = if (target.port == -1) target.defaultPort else target.port
+        val basePort = if (base.port == -1) base.defaultPort else base.port
+        return target.protocol.equals("https", ignoreCase = true)
+            && base.protocol.equals("https", ignoreCase = true)
+            && target.host.equals(base.host, ignoreCase = true)
+            && targetPort == basePort
+    }
+
+    private fun readBoundedBytes(input: InputStream, maxBytes: Int): ByteArray? {
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(8192)
+        var total = 0
+        while (true) {
+            val read = input.read(buf)
+            if (read == -1) break
+            total += read
+            if (total > maxBytes) return null
+            out.write(buf, 0, read)
+        }
+        return out.toByteArray()
+    }
+
+    private fun downloadBitmap(urlStr: String, authToken: String?, allowedServerUrl: String?, maxDim: Int): Bitmap? {
+        var conn: HttpURLConnection? = null
         return try {
             val url = URL(urlStr)
             val hasToken = !authToken.isNullOrEmpty()
-            if (hasToken && !url.protocol.equals("https", ignoreCase = true)) {
+            if (hasToken && (!url.protocol.equals("https", ignoreCase = true) || !isSameOrigin(url, allowedServerUrl))) {
                 return null
             }
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 10000
-            conn.readTimeout = 15000
-            conn.instanceFollowRedirects = !hasToken
-            if (hasToken) {
-                conn.setRequestProperty("Authorization", "Bearer $authToken")
+            conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 15000
+                instanceFollowRedirects = !hasToken
+                if (hasToken) {
+                    setRequestProperty("Authorization", "Bearer $authToken")
+                }
             }
             conn.connect()
             if (conn.responseCode !in 200..299) {
-                conn.disconnect()
                 return null
             }
-
-            val input: InputStream = conn.inputStream
-            val bytes = input.readBytes()
-            input.close()
-            conn.disconnect()
+            val contentLength = conn.contentLengthLong
+            if (contentLength > MAX_IMAGE_BYTES) {
+                return null
+            }
+            val bytes = conn.inputStream.use { readBoundedBytes(it, MAX_IMAGE_BYTES) } ?: return null
+            if (bytes.isEmpty()) return null
 
             val options = BitmapFactory.Options().apply {
                 inJustDecodeBounds = true
             }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+            if (options.outWidth <= 0 || options.outHeight <= 0) return null
 
-            // Scale to max maxDim x maxDim
             var inSampleSize = 1
             if (options.outHeight > maxDim || options.outWidth > maxDim) {
                 val halfHeight = options.outHeight / 2
@@ -111,8 +143,10 @@ object SimpleImageLoader {
                 this.inSampleSize = inSampleSize
             }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOptions)
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             null
+        } finally {
+            runCatching { conn?.disconnect() }
         }
     }
 }

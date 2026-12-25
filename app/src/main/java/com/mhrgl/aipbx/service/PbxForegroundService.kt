@@ -83,6 +83,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
 
     // Push-to-Wake idle sleep management (active only when user opts out of stayConnected AND FCM is ready)
     private var stoppingForPushSleep = false
+    private var stoppedByTimeout = false
     private var fcmWakeUntilMs = 0L
     private val sleepHandler = Handler(Looper.getMainLooper())
     private val sleepRunnable = Runnable { attemptPushSleep() }
@@ -281,37 +282,67 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
 
     override fun onBind(intent: Intent?): IBinder = binder
 
-    @SuppressLint("WakelockTimeout")
     override fun onCreate() {
         super.onCreate()
         isServiceRunning = true
         activeInstance = this
         stoppingForPushSleep = false
+        stoppedByTimeout = false
+
+        // Register channels and satisfy Android's 5s startForeground deadline immediately before heavy init.
+        ensureNotificationChannels(this)
+        try {
+            val initialNotif = NotificationCompat.Builder(this, CHANNEL_ID_SERVICE)
+                .setContentTitle(getString(R.string.app_name))
+                .setSmallIcon(R.drawable.ic_stat_aipbx)
+                .setColor(0xFFD97706.toInt())
+                .setOngoing(true)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                val fgsType = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                startForeground(NOTIFICATION_ID_SERVICE, initialNotif, fgsType)
+            } else {
+                startForeground(NOTIFICATION_ID_SERVICE, initialNotif)
+            }
+        } catch (e: Exception) {
+            DiagnosticLogStore.e(TAG, "Error in startForeground; stopping service cleanly", e)
+            isServiceRunning = false
+            activeInstance = null
+            stopSelf()
+            return
+        }
+
         prefs = AppPreferences.getInstance(this)
         DiagnosticLogStore.i(TAG, "PbxForegroundService onCreate (pushWake=${isPushWakeModeActive()}, loggedIn=${prefs.isLoggedIn})")
         engine = SipWebRtcEngine(this)
         engine.listener = this
-
-        createNotificationChannels()
+        updateServiceNotification(ConnectionStatus.CONNECTING, CallStatus.IDLE)
 
         // Initialize FCM if configured on server (runtime dynamic)
         FcmHelper.addStatusListener(fcmStatusListener)
         FcmHelper.initIfConfigured(this)
 
-        // Acquire WakeLock to survive Screen-Off
+        // Bounded WakeLock (refreshed on watchdog/call activity) to avoid Play Excessive Partial Wake Locks.
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = powerManager.newWakeLock(
             PowerManager.PARTIAL_WAKE_LOCK,
             "AiPbxPhone:ServiceWakeLock"
         ).apply {
             setReferenceCounted(false)
-            acquire()
+            acquire(WAKE_LOCK_WINDOW_MS)
         }
 
-        // Acquire WifiLock
+        // Modern WifiLock (LOW_LATENCY on API 29+, avoiding deprecated FULL_HIGH_PERF no-op on API 34+).
         val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val wifiMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+            @Suppress("DEPRECATION")
+            WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        }
         wifiLock = wifiManager.createWifiLock(
-            WifiManager.WIFI_MODE_FULL_HIGH_PERF,
+            wifiMode,
             "AiPbxPhone:ServiceWifiLock"
         ).apply {
             setReferenceCounted(false)
@@ -325,18 +356,6 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         } else {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-        }
-
-        // Safe startForeground compatible with Android 14+ (specialUse eliminates Android 15 6-hour limit)
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                val fgsType = android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                startForeground(NOTIFICATION_ID_SERVICE, buildServiceNotification(ConnectionStatus.CONNECTING), fgsType)
-            } else {
-                startForeground(NOTIFICATION_ID_SERVICE, buildServiceNotification(ConnectionStatus.CONNECTING))
-            }
-        } catch (e: Exception) {
-            DiagnosticLogStore.e(TAG, "Error in startForeground", e)
         }
 
         // Android 14+ (API 34+) USE_FULL_SCREEN_INTENT denetimi (M10)
@@ -461,8 +480,17 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
                 DiagnosticLogStore.i(TAG, "onStartCommand: ACTION_RECONNECT")
                 connectSip()
             }
+            ACTION_RELOAD_ACCOUNT -> {
+                DiagnosticLogStore.i(TAG, "onStartCommand: ACTION_RELOAD_ACCOUNT")
+                stoppingForPushSleep = false
+                ChatWebSocketManager.instance.disconnect()
+                connectSip()
+                connectChatWs()
+                updateServiceNotification()
+            }
             ACTION_WATCHDOG -> {
                 DiagnosticLogStore.d(TAG, "onStartCommand: ACTION_WATCHDOG")
+                runCatching { wakeLock?.acquire(WAKE_LOCK_WINDOW_MS) }
                 // Keep the in-process watchdog synchronized with the AlarmManager
                 // watchdog so both clocks never fire back-to-back.
                 watchdogHandler.removeCallbacks(watchdogRunnable)
@@ -695,24 +723,43 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
                     }
                 }
 
-                // Fallback: MediaPlayer with the raw resource or the default URI
+                // Fallback: MediaPlayer with prepareAsync() so the main thread never blocks on media IPC.
                 if (!playedWithRingtone) {
-                    mediaPlayer = try {
-                        MediaPlayer.create(this, R.raw.ringtone)
-                    } catch (e: Exception) {
-                        MediaPlayer.create(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
-                    }
-                    mediaPlayer?.apply {
-                        setAudioAttributes(
+                    val mp = MediaPlayer()
+                    mediaPlayer = mp
+                    try {
+                        mp.setAudioAttributes(
                             AudioAttributes.Builder()
                                 .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                                 .build()
                         )
-                        isLooping = true
-                        start()
+                        val afd = resources.openRawResourceFd(R.raw.ringtone)
+                        if (afd != null) {
+                            afd.use { mp.setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+                        } else {
+                            mp.setDataSource(this, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
+                        }
+                        mp.isLooping = true
+                        mp.setOnPreparedListener { ready ->
+                            if (mediaPlayer === ready) {
+                                runCatching { ready.start() }
+                            } else {
+                                runCatching { ready.release() }
+                            }
+                        }
+                        mp.setOnErrorListener { failed, _, _ ->
+                            if (mediaPlayer === failed) mediaPlayer = null
+                            runCatching { failed.release() }
+                            true
+                        }
+                        mp.prepareAsync()
+                        Log.d(TAG, "Preparing ringtone asynchronously via MediaPlayer fallback")
+                    } catch (e: Exception) {
+                        if (mediaPlayer === mp) mediaPlayer = null
+                        runCatching { mp.release() }
+                        Log.w(TAG, "MediaPlayer ringtone fallback failed", e)
                     }
-                    Log.d(TAG, "Playing ringtone via MediaPlayer fallback")
                 }
             }
         } catch (e: Exception) {
@@ -734,49 +781,6 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
     }
 
     // --- Notifications ---
-
-    private fun createNotificationChannels() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val nm = getSystemService(NotificationManager::class.java)
-
-            // 1. Silent persistent service channel
-            val serviceChannel = NotificationChannel(
-                CHANNEL_ID_SERVICE,
-                getString(R.string.notif_channel_service),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply {
-                description = L10n.str(R.string.notif_channel_service_desc)
-                setShowBadge(false)
-            }
-            nm.createNotificationChannel(serviceChannel)
-
-            // 2. High priority incoming calls channel
-            val callChannel = NotificationChannel(
-                CHANNEL_ID_CALLS,
-                getString(R.string.notif_channel_calls),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = L10n.str(R.string.notif_channel_calls_desc)
-                setSound(null, null) // Audio is handled via MediaPlayer
-                enableVibration(false)
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-            }
-            nm.createNotificationChannel(callChannel)
-
-            // 3. High priority chat messages channel
-            val chatChannel = NotificationChannel(
-                CHANNEL_ID_CHAT,
-                getString(R.string.notif_channel_chat),
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = L10n.str(R.string.notif_channel_chat_desc)
-                enableVibration(true)
-                setShowBadge(true)
-                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
-            }
-            nm.createNotificationChannel(chatChannel)
-        }
-    }
 
     private fun buildServiceNotification(
         status: ConnectionStatus = engine.currentConnectionStatus,
@@ -873,13 +877,25 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         status: ConnectionStatus = engine.currentConnectionStatus,
         callStatus: CallStatus = engine.currentCallStatus
     ) {
-        val isCallActive = callStatus == CallStatus.ACTIVE || callStatus == CallStatus.CONNECTING ||
-                callStatus == CallStatus.RINGING_OUTGOING || callStatus == CallStatus.ON_HOLD ||
-                callStatus == CallStatus.RINGING_INCOMING
+        // Exclude RINGING_INCOMING from FOREGROUND_SERVICE_TYPE_MICROPHONE: Android 14+ forbids upgrading
+        // a background FGS to microphone before user accepts or without RECORD_AUDIO granted.
+        val hasMicGrant = androidx.core.content.ContextCompat.checkSelfPermission(
+            this,
+            android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        val needsMicFgs = hasMicGrant && (
+            callStatus == CallStatus.ACTIVE ||
+            callStatus == CallStatus.CONNECTING ||
+            callStatus == CallStatus.RINGING_OUTGOING ||
+            callStatus == CallStatus.ON_HOLD
+        )
+        if (needsMicFgs || callStatus == CallStatus.RINGING_INCOMING) {
+            runCatching { wakeLock?.acquire(WAKE_LOCK_WINDOW_MS) }
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             try {
-                val fgsType = if (isCallActive) {
+                val fgsType = if (needsMicFgs) {
                     android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE or
                             android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 } else {
@@ -892,7 +908,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
             }
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
-                if (isCallActive) {
+                if (needsMicFgs) {
                     startForeground(
                         NOTIFICATION_ID_SERVICE,
                         buildServiceNotification(status, callStatus),
@@ -1020,6 +1036,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
     // Android 15+ (API 35+) Foreground Service Timeout Handler (M19)
     override fun onTimeout(startId: Int, fgsType: Int) {
         DiagnosticLogStore.w(TAG, "Foreground service timeout reached (fgsType=$fgsType); stopping safely.")
+        stoppedByTimeout = true
         stopSelf(startId)
     }
 
@@ -1043,11 +1060,11 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         }
         isServiceRunning = false
         sleepHandler.removeCallbacks(sleepRunnable)
-        if (prefs.isLoggedIn && !stoppingForPushSleep && !isPushWakeModeActive()) {
+        if (prefs.isLoggedIn && !stoppingForPushSleep && !stoppedByTimeout && !isPushWakeModeActive()) {
             DiagnosticLogStore.w(TAG, "PbxForegroundService destroyed while logged in; scheduling resurrection in 5s")
             ResurrectionReceiver.schedule(this, 5000L)
         } else {
-            DiagnosticLogStore.i(TAG, "PbxForegroundService destroyed (stoppingForPushSleep=$stoppingForPushSleep)")
+            DiagnosticLogStore.i(TAG, "PbxForegroundService destroyed (stoppingForPushSleep=$stoppingForPushSleep, stoppedByTimeout=$stoppedByTimeout)")
             ResurrectionReceiver.cancel(this)
         }
         FcmHelper.removeStatusListener(fcmStatusListener)
@@ -1108,8 +1125,48 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         const val ACTION_ANSWER_VIDEO = "com.mhrgl.aipbx.ACTION_ANSWER_VIDEO"
         const val ACTION_DECLINE = "com.mhrgl.aipbx.ACTION_DECLINE"
         const val ACTION_RECONNECT = "com.mhrgl.aipbx.ACTION_RECONNECT"
+        const val ACTION_RELOAD_ACCOUNT = "com.mhrgl.aipbx.ACTION_RELOAD_ACCOUNT"
         const val ACTION_FCM_WAKE = "com.mhrgl.aipbx.ACTION_FCM_WAKE"
         const val ACTION_WATCHDOG = "com.mhrgl.aipbx.ACTION_WATCHDOG"
+        private const val WAKE_LOCK_WINDOW_MS = 10 * 60 * 1000L
+
+        fun ensureNotificationChannels(context: Context) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val nm = context.getSystemService(NotificationManager::class.java) ?: return
+            val serviceChannel = NotificationChannel(
+                CHANNEL_ID_SERVICE,
+                context.getString(R.string.notif_channel_service),
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = L10n.str(R.string.notif_channel_service_desc)
+                setShowBadge(false)
+            }
+            nm.createNotificationChannel(serviceChannel)
+
+            val callChannel = NotificationChannel(
+                CHANNEL_ID_CALLS,
+                context.getString(R.string.notif_channel_calls),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = L10n.str(R.string.notif_channel_calls_desc)
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
+            nm.createNotificationChannel(callChannel)
+
+            val chatChannel = NotificationChannel(
+                CHANNEL_ID_CHAT,
+                context.getString(R.string.notif_channel_chat),
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = L10n.str(R.string.notif_channel_chat_desc)
+                enableVibration(true)
+                setShowBadge(true)
+                lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+            }
+            nm.createNotificationChannel(chatChannel)
+        }
 
         fun start(context: Context) {
             if (isServiceRunning) return
@@ -1125,18 +1182,20 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
             }
         }
 
-        fun startWithAction(context: Context, action: String) {
+        fun startWithAction(context: Context, action: String): Boolean {
             val intent = Intent(context, PbxForegroundService::class.java).apply {
                 this.action = action
             }
-            try {
+            return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
                 }
+                true
             } catch (e: Exception) {
                 DiagnosticLogStore.w(TAG, "Cannot start PbxForegroundService with action $action", e)
+                false
             }
         }
     }

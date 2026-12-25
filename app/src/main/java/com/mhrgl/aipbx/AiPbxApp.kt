@@ -28,6 +28,8 @@ class AiPbxApp : Application() {
         DiagnosticLogStore.i("AiPbxApp", "Application onCreate (v${BuildConfig.VERSION_NAME}, API ${android.os.Build.VERSION.SDK_INT})")
         // App language before any screen is created: English by default, Turkish when picked.
         L10n.init(this)
+        // Ensure notification channels exist even during cold-start Push-to-Wake / FCM delivery.
+        PbxForegroundService.ensureNotificationChannels(this)
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityStarted(activity: Activity) {

@@ -225,25 +225,29 @@ object DiagnosticLogStore {
     }
 
     fun d(tag: String, message: String) {
-        runCatching { Log.d(tag, message) }
+        val safe = DiagnosticLogBuffer.sanitize(message)
+        runCatching { Log.d(tag, safe) }
         buffer.append('D', tag, message)
     }
 
     fun i(tag: String, message: String) {
-        runCatching { Log.i(tag, message) }
+        val safe = DiagnosticLogBuffer.sanitize(message)
+        runCatching { Log.i(tag, safe) }
         buffer.append('I', tag, message)
     }
 
     fun w(tag: String, message: String, throwable: Throwable? = null) {
+        val safe = DiagnosticLogBuffer.sanitize(message)
         runCatching {
-            if (throwable != null) Log.w(tag, message, throwable) else Log.w(tag, message)
+            if (throwable != null) Log.w(tag, safe, throwable) else Log.w(tag, safe)
         }
         buffer.append('W', tag, message, throwable)
     }
 
     fun e(tag: String, message: String, throwable: Throwable? = null) {
+        val safe = DiagnosticLogBuffer.sanitize(message)
         runCatching {
-            if (throwable != null) Log.e(tag, message, throwable) else Log.e(tag, message)
+            if (throwable != null) Log.e(tag, safe, throwable) else Log.e(tag, safe)
         }
         buffer.append('E', tag, message, throwable)
     }

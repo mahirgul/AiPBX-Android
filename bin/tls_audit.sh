@@ -9,7 +9,7 @@ FAILED=0
 
 check() {
     local pattern="$1" description="$2" found
-    found=$(grep -rnE "$pattern" "$ROOT/app/src/main/java" "$ROOT/app/src/main/AndroidManifest.xml" 2>/dev/null)
+    found=$(grep -rnE "$pattern" "$ROOT/app/src/main/java" "$ROOT/app/src/main/AndroidManifest.xml" "$ROOT/app/src/main/res/xml/network_security_config.xml" 2>/dev/null)
     if [ -n "$found" ]; then
         echo "VIOLATION: $description"
         echo "$found" | sed 's/^/    /'
@@ -17,11 +17,13 @@ check() {
     fi
 }
 
-check 'handler\?*\.proceed\(\)'                   "proceed() inside onReceivedSslError (rejected by Play)"
-check 'checkServerTrusted[^{]*\{ *\}'             "empty checkServerTrusted (trust-all TrustManager)"
-check 'hostnameVerifier *\{ *_, *_ *-> *true'     "hostnameVerifier that accepts every host"
-check 'usesCleartextTraffic="true"'               "cleartext traffic allowed in the manifest"
-check 'allowUniversalAccessFromFileURLs *= *true' "WebView allowUniversalAccessFromFileURLs"
+check 'handler\?*\.proceed\(\)'                           "proceed() inside onReceivedSslError (rejected by Play)"
+check 'checkServerTrusted[^{]*\{[[:space:]]*\}'           "empty checkServerTrusted (trust-all TrustManager)"
+check 'hostnameVerifier[[:space:]]*\{[^}]*->[[:space:]]*true' "hostnameVerifier that unconditionally accepts every host"
+check 'usesCleartextTraffic="true"'                       "cleartext traffic allowed in the manifest"
+check 'cleartextTrafficPermitted="true"'                  "cleartext traffic allowed in release network_security_config.xml"
+check '<certificates[[:space:]]+src="user"'               "user CAs trusted in release network_security_config.xml"
+check 'allowUniversalAccessFromFileURLs[[:space:]]*=[[:space:]]*true' "WebView allowUniversalAccessFromFileURLs"
 
 [ "$FAILED" -eq 0 ] && echo "CLEAN - no known TLS bypass."
 exit "$FAILED"

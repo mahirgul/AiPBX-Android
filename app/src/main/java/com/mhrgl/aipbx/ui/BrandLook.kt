@@ -8,11 +8,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.lifecycle.lifecycleScope
 import com.mhrgl.aipbx.R
 import com.mhrgl.aipbx.data.ApiClient
 import com.mhrgl.aipbx.data.AppPreferences
 import com.mhrgl.aipbx.model.ServerInfo
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -81,8 +83,38 @@ object BrandLook {
     fun applyLogo(view: ImageView, prefs: AppPreferences) {
         val dir = view.context.filesDir
         val night = (view.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val dark = File(dir, FILE_DARK).takeIf { night && prefs.brandLogoDarkSource.isNotEmpty() && it.exists() }
-        val light = File(dir, FILE).takeIf { prefs.brandLogoSource.isNotEmpty() && it.exists() }
+        val wantDark = night && prefs.brandLogoDarkSource.isNotEmpty()
+        val wantLight = prefs.brandLogoSource.isNotEmpty()
+        val wide = prefs.brandLogoStyle == "wide"
+        if (!wantDark && !wantLight) {
+            view.setImageResource(R.drawable.app_logo_white_circle)
+            setLogoWidth(view, wide = false)
+            return
+        }
+        val tagKey = "$wantDark:${prefs.brandLogoDarkSource}:${prefs.brandLogoSource}"
+        view.tag = tagKey
+        val owner = view.context as? androidx.lifecycle.LifecycleOwner
+        if (owner != null) {
+            owner.lifecycleScope.launch {
+                val bitmap = withContext(Dispatchers.IO) {
+                    val dark = File(dir, FILE_DARK).takeIf { wantDark && it.exists() }
+                    val light = File(dir, FILE).takeIf { wantLight && it.exists() }
+                    (dark ?: light)?.let { BitmapFactory.decodeFile(it.path) }
+                }
+                if (view.tag != tagKey) return@launch
+                if (bitmap == null) {
+                    view.setImageResource(R.drawable.app_logo_white_circle)
+                    setLogoWidth(view, wide = false)
+                } else {
+                    view.setImageBitmap(bitmap)
+                    view.scaleType = ImageView.ScaleType.FIT_CENTER
+                    setLogoWidth(view, wide = wide)
+                }
+            }
+            return
+        }
+        val dark = File(dir, FILE_DARK).takeIf { wantDark && it.exists() }
+        val light = File(dir, FILE).takeIf { wantLight && it.exists() }
         val bitmap = (dark ?: light)?.let { BitmapFactory.decodeFile(it.path) }
         if (bitmap == null) {
             view.setImageResource(R.drawable.app_logo_white_circle)
@@ -91,7 +123,7 @@ object BrandLook {
         }
         view.setImageBitmap(bitmap)
         view.scaleType = ImageView.ScaleType.FIT_CENTER
-        setLogoWidth(view, wide = prefs.brandLogoStyle == "wide")
+        setLogoWidth(view, wide = wide)
     }
 
     private fun setLogoWidth(view: ImageView, wide: Boolean) {

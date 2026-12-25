@@ -126,19 +126,26 @@ class ServerSetupActivity : BaseActivity() {
     }
 
     private fun checkCrashReport() {
-        try {
-            val crashFile = java.io.File(filesDir, "last_crash.txt")
-            if (crashFile.exists()) {
-                val report = crashFile.readText()
-                crashFile.delete()
-                androidx.appcompat.app.AlertDialog.Builder(this)
+        val crashFile = java.io.File(filesDir, "last_crash.txt")
+        lifecycleScope.launch {
+            val report = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                try {
+                    if (crashFile.exists()) {
+                        val txt = com.mhrgl.aipbx.util.DiagnosticLogBuffer.sanitize(crashFile.readText())
+                        crashFile.delete()
+                        txt
+                    } else null
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (!report.isNullOrBlank() && !isFinishing && !isDestroyed) {
+                androidx.appcompat.app.AlertDialog.Builder(this@ServerSetupActivity)
                     .setTitle(getString(R.string.crash_report_title))
                     .setMessage(report)
                     .setPositiveButton(getString(R.string.ui_close), null)
                     .show()
             }
-        } catch (e: Exception) {
-            // Ignored
         }
     }
 

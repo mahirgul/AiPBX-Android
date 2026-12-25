@@ -109,8 +109,9 @@ class SipWebRtcEngine(private val context: Context) {
             wv.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
             wv.settings.apply {
                 javaScriptEnabled = true
-                domStorageEnabled = true
-                databaseEnabled = true
+                domStorageEnabled = false
+                databaseEnabled = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 mediaPlaybackRequiresUserGesture = false
                 cacheMode = WebSettings.LOAD_NO_CACHE
                 // File URL permissions are OFF (2026-09-05).
@@ -185,15 +186,33 @@ class SipWebRtcEngine(private val context: Context) {
                     val crashed = detail?.didCrash() ?: false
                     DiagnosticLogStore.e(TAG, "WebView render process gone! didCrash=$crashed. Recreating engine...")
                     isEngineReady = false
+                    localRingbackAllowed = false
+                    val hadCall = currentCallStatus != CallStatus.IDLE && currentCallStatus != CallStatus.ENDED
+                    if (isVideoActive) {
+                        isVideoActive = false
+                        listener?.onVideoActiveChanged(false)
+                    }
                     // The SIP stack lived in that process: nothing is registered any more.
                     currentConnectionStatus = ConnectionStatus.DISCONNECTED
                     listener?.onConnectionStatusChanged(ConnectionStatus.DISCONNECTED)
+                    if (hadCall) {
+                        currentCallStatus = CallStatus.ENDED
+                        listener?.onCallStatusChanged(CallStatus.ENDED)
+                        handler.postDelayed({
+                            if (currentCallStatus == CallStatus.ENDED) {
+                                currentCallStatus = CallStatus.IDLE
+                                listener?.onCallStatusChanged(CallStatus.IDLE)
+                            }
+                        }, 500)
+                    }
+                    val gone = webView
+                    webView = null
                     try {
-                        webView?.destroy()
+                        (gone?.parent as? ViewGroup)?.removeView(gone)
+                        gone?.destroy()
                     } catch (e: Exception) {
                         Log.e(TAG, "Error destroying gone webView", e)
                     }
-                    webView = null
                     handler.postDelayed({
                         initWebView()
                     }, 500)
@@ -266,6 +285,12 @@ class SipWebRtcEngine(private val context: Context) {
         turnUser: String? = null,
         turnPass: String? = null
     ) {
+        if (!isValidWssUrl(wsUrl)) {
+            DiagnosticLogStore.e(TAG, "Rejected non-WSS or malformed SIP WebSocket URL")
+            currentConnectionStatus = ConnectionStatus.DISCONNECTED
+            handler.post { listener?.onConnectionStatusChanged(ConnectionStatus.DISCONNECTED) }
+            return
+        }
         val action = {
             val script = "initUA(${JSONObject.quote(wsUrl)}, ${JSONObject.quote(sipUsername)}, ${JSONObject.quote(sipPassword)}, " +
                     "${JSONObject.quote(domain)}, ${JSONObject.quote(displayName)}, " +
@@ -467,7 +492,7 @@ class SipWebRtcEngine(private val context: Context) {
         handler.post {
             val clean = targetNumber.replace(Regex("[^0-9*#+]"), "")
             val script = "transferCall(${JSONObject.quote(clean)}, ${JSONObject.quote(domain)});"
-            Log.d(TAG, "Evaluating transferCall script: $script")
+            Log.d(TAG, "Evaluating transferCall script in WebView")
             webView?.evaluateJavascript(script, null)
         }
     }
@@ -496,8 +521,8 @@ class SipWebRtcEngine(private val context: Context) {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun log(message: String) {
-            DiagnosticLogStore.d(TAG, "[JsSIP] $message")
+        fun log(message: String?) {
+            DiagnosticLogStore.d(TAG, "[JsSIP] ${message.orEmpty()}")
         }
 
         @JavascriptInterface
@@ -507,18 +532,47 @@ class SipWebRtcEngine(private val context: Context) {
         }
 
         @JavascriptInterface
-        fun onStatusChanged(status: String) {
-            if (status == "CONNECTED") lastRegisteredMs = android.os.SystemClock.elapsedRealtime()
-            val connStatus = when (status) {
+        fun onStatusChanged(status: String?) {
+            val raw = status.orEmpty()
+            if (raw == "CONNECTED") lastRegisteredMs = android.os.SystemClock.elapsedRealtime()
+            val connStatus = when (raw) {
                 "CONNECTED" -> ConnectionStatus.CONNECTED
                 "CONNECTING" -> ConnectionStatus.CONNECTING
                 else -> ConnectionStatus.DISCONNECTED
             }
             if (currentConnectionStatus != connStatus) {
-                DiagnosticLogStore.i(TAG, "SIP status -> $connStatus (raw=$status)")
+                DiagnosticLogStore.i(TAG, "SIP status -> $connStatus (raw=$raw)")
             }
             currentConnectionStatus = connStatus
             handler.post { listener?.onConnectionStatusChanged(connStatus) }
+        }
+
+        @JavascriptInterface
+        fun onAuthFailed(code: Int, cause: String?) {
+            DiagnosticLogStore.w(TAG, "SIP authentication rejected (code=$code, cause=${cause.orEmpty()})")
+            currentConnectionStatus = ConnectionStatus.DISCONNECTED
+            handler.post { listener?.onConnectionStatusChanged(ConnectionStatus.DISCONNECTED) }
+        }
+
+        @JavascriptInterface
+        fun onTransferState(state: String?, detail: String?) {
+            DiagnosticLogStore.i(TAG, "SIP transfer state=${state.orEmpty()} detail=${detail.orEmpty()}")
+        }
+
+        @JavascriptInterface
+        fun onHoldStateChanged(held: Boolean) {
+            if (currentCallStatus == CallStatus.ACTIVE || currentCallStatus == CallStatus.ON_HOLD) {
+                val next = if (held) CallStatus.ON_HOLD else CallStatus.ACTIVE
+                if (currentCallStatus != next) {
+                    currentCallStatus = next
+                    handler.post { listener?.onCallStatusChanged(next) }
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun onConsultStateChanged(state: String?, detail: String?) {
+            DiagnosticLogStore.i(TAG, "SIP consult state=${state.orEmpty()} detail=${detail.orEmpty()}")
         }
 
         @JavascriptInterface
@@ -556,15 +610,17 @@ class SipWebRtcEngine(private val context: Context) {
         }
 
         @JavascriptInterface
-        fun onIncomingCall(callerName: String, callerNumber: String) {
+        fun onIncomingCall(callerName: String?, callerNumber: String?) {
+            val safeName = sanitizeCallerField(callerName)
+            val safeNumber = sanitizeCallerField(callerNumber)
             DiagnosticLogStore.i(TAG, "Incoming call received (video=$incomingHasVideo)")
-            activeCallerName = callerName
-            activeCallerNumber = callerNumber
+            activeCallerName = safeName
+            activeCallerNumber = safeNumber
             localRingbackAllowed = false
             currentCallStatus = CallStatus.RINGING_INCOMING
             handler.post {
                 listener?.onCallStatusChanged(CallStatus.RINGING_INCOMING)
-                listener?.onIncomingCall(callerName, callerNumber)
+                listener?.onIncomingCall(safeName, safeNumber)
             }
         }
 
@@ -595,16 +651,14 @@ class SipWebRtcEngine(private val context: Context) {
 
         @JavascriptInterface
         fun onRemoteAudioPlaying() {
-            Log.d(TAG, "Remote audio started playing in WebView")
-            if (currentCallStatus == CallStatus.RINGING_OUTGOING || currentCallStatus == CallStatus.CONNECTING) {
-                currentCallStatus = CallStatus.ACTIVE
-                handler.post { listener?.onCallStatusChanged(CallStatus.ACTIVE) }
-            }
+            // Early media (SIP 183) can play audio before 200 OK; rely on onCallConfirmed() for ACTIVE transition.
+            Log.d(TAG, "Remote audio started playing in WebView (callStatus=$currentCallStatus)")
         }
 
         @JavascriptInterface
-        fun onCallEnded(cause: String) {
-            DiagnosticLogStore.i(TAG, "Call ended: cause=$cause")
+        fun onCallEnded(cause: String?) {
+            val safeCause = cause.orEmpty().ifEmpty { "ENDED" }
+            DiagnosticLogStore.i(TAG, "Call ended: cause=$safeCause")
             localRingbackAllowed = false
             currentCallStatus = CallStatus.ENDED
             handler.post {
@@ -623,10 +677,27 @@ class SipWebRtcEngine(private val context: Context) {
     companion object {
         private const val TAG = "SipWebRtcEngine"
         private const val APP_ASSETS_HOST = "appassets.androidplatform.net"
+        private val ALLOWED_ASSET_PATHS = setOf(
+            "/assets/phone_engine.html",
+            "/assets/aipbx-sip-core.js",
+            "/assets/jssip.min.js"
+        )
         private val ALLOWED_MEDIA_PERMISSIONS = setOf(
             PermissionRequest.RESOURCE_AUDIO_CAPTURE,
             PermissionRequest.RESOURCE_VIDEO_CAPTURE
         )
+
+        internal fun isValidWssUrl(rawUrl: String?): Boolean {
+            val s = rawUrl?.trim() ?: return false
+            if (s.isEmpty() || s.any { it.code < 0x20 || it.code == 0x7F }) return false
+            val uri = runCatching { Uri.parse(s) }.getOrNull() ?: return false
+            return uri.scheme.equals("wss", ignoreCase = true) &&
+                !uri.host.isNullOrBlank() &&
+                uri.userInfo == null
+        }
+
+        private fun sanitizeCallerField(raw: String?): String =
+            raw.orEmpty().replace(Regex("[\\r\\n\\x00-\\x1F\\x7F]"), " ").trim().take(128)
 
         private fun isAllowedEngineOrigin(origin: Uri?): Boolean =
             origin != null &&
@@ -637,6 +708,6 @@ class SipWebRtcEngine(private val context: Context) {
 
         private fun isAllowedEngineUrl(url: Uri?): Boolean =
             isAllowedEngineOrigin(url) &&
-                url?.path?.startsWith("/assets/") == true
+                url?.path in ALLOWED_ASSET_PATHS
     }
 }

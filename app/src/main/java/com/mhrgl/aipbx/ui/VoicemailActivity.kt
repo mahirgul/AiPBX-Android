@@ -120,8 +120,14 @@ class VoicemailActivity : BaseActivity() {
                         Toast.makeText(this@VoicemailActivity, getString(R.string.vm_play_failed), Toast.LENGTH_LONG).show()
                         true
                     }
-                    prepare()
-                    start()
+                    setOnPreparedListener { mp ->
+                        if (playingId == msg.id) {
+                            mp.start()
+                        } else {
+                            runCatching { mp.release() }
+                        }
+                    }
+                    prepareAsync()
                 }
             } catch (e: Exception) {
                 stopPlayback()

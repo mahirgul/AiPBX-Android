@@ -10,7 +10,7 @@ import java.net.URI
 object MediaUrls {
 
     fun resolve(baseUrl: String, path: String): String {
-        val local = if (path.startsWith("http://") || path.startsWith("https://")) {
+        val local = if (path.startsWith("http://", ignoreCase = true) || path.startsWith("https://", ignoreCase = true)) {
             runCatching { URI(path) }.getOrNull()
                 ?.let { (it.rawPath ?: "") + (it.rawQuery?.let { q -> "?$q" } ?: "") }
                 ?: ""

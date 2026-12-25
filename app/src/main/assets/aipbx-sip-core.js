@@ -14,17 +14,99 @@
 var ua = null;
 var currentSession = null;
 var globalIceServers = [];
+var globalTurnExpiryMs = 0;
 var outgoingCallToken = 0;
+var answerToken = 0;
+var answeringSession = null;
 var currentConfigKey = "";
+var currentCredentialSig = "";
+var uaState = "IDLE"; // IDLE | CONNECTING | CONNECTED | DISCONNECTED
+var uaConnectingSince = 0;
+var authBlocked = false;
+var keepaliveTimer = null;
 
 // The network changed during a call: renew ICE once the SIP socket is back.
-var pendingIceRestart = null;
-var iceRetryTimer = null;
+var pendingIceRestart = null; // WeakSet / Array of sessions needing ICE restart
+var iceRetryTimers = [];
+var MAX_ICE_RESTART_RETRIES = 10;
+
+// Attended / consultation transfer state.
+var CONSULT_RING_TIMEOUT_MS = 25000;
+var CONSULT_COMPLETE_TIMEOUT_MS = 15000;
+var consult = null;          // { main, leg, target, answered, completing, ringTimer, completeTimer, token }
+var consultCreating = false;
+var consultToken = 0;
+var cameraSwitching = false;
+var holdRetryTimer = null;
+
+var HOST_RE = /^(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*)(?::\d{1,5})?$/;
+
+function bridgeCall(method) {
+    try {
+        var b = window.AndroidBridge;
+        if (!b || typeof b[method] !== 'function') return undefined;
+        var args = [];
+        for (var i = 1; i < arguments.length; i++) {
+            args.push(arguments[i]);
+        }
+        return b[method].apply(b, args);
+    } catch (e) {
+        return undefined;
+    }
+}
 
 function log(msg) {
-    if (window.AndroidBridge && window.AndroidBridge.log) {
-        window.AndroidBridge.log(msg);
+    bridgeCall("log", String(msg == null ? "" : msg));
+}
+
+function maskTarget(val) {
+    var s = String(val == null ? "" : val).trim();
+    if (s.length <= 4) return s ? "***" : "";
+    return "***" + s.slice(-4);
+}
+
+function sanitizeSipHost(host) {
+    var h = String(host == null ? "" : host).trim();
+    if (!h || /[\r\n\x00-\x1f\x7f\s@<>;"'?\\]/.test(h) || !HOST_RE.test(h)) return "";
+    return h;
+}
+
+function sanitizeSipUser(user) {
+    return String(user == null ? "" : user).trim().replace(/[^A-Za-z0-9._+-]/g, "");
+}
+
+function sanitizeDisplayName(name) {
+    return String(name == null ? "" : name)
+        .replace(/[\r\n\x00-\x1f\x7f"\\<>]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 64);
+}
+
+function sanitizeDialTarget(target, allowChatRoom) {
+    var rawTarget = String(target == null ? "" : target).trim();
+    if (allowChatRoom && /^cc[0-9]+$/.test(rawTarget)) return rawTarget;
+    return rawTarget.replace(/[^0-9*#+]/g, "");
+}
+
+function isValidWsUrl(wsUrl) {
+    var u = String(wsUrl == null ? "" : wsUrl).trim();
+    if (!u || /[\r\n\x00-\x1f\x7f\s]/.test(u)) return false;
+    if (!/^wss?:\/\/[^\/?#\s@]+(\/[^\s]*)?$/i.test(u)) return false;
+    return true;
+}
+
+// Non-cryptographic in-memory change detector for credential rotation checks (never logged).
+function credentialFingerprint(password, displayName) {
+    var s = String(password == null ? "" : password) + "\x1f" + String(displayName == null ? "" : displayName);
+    var h1 = 0x811c9dc5;
+    var h2 = 0x01000193;
+    for (var i = 0; i < s.length; i++) {
+        var c = s.charCodeAt(i);
+        h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+        h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
     }
+    return s.length + ":" + h1.toString(16) + ":" + h2.toString(16);
 }
 
 // Normalizes TURN URL(s) from either an array or a space/comma-separated string.
@@ -44,11 +126,47 @@ function normalizeTurnUrls(turnUrl) {
     return out;
 }
 
+function parseTurnExpiryMs(turnUser) {
+    var m = /^(\d{9,12}):/.exec(String(turnUser == null ? "" : turnUser).trim());
+    if (!m) return 0;
+    var sec = parseInt(m[1], 10);
+    return isFinite(sec) && sec > 0 ? sec * 1000 : 0;
+}
+
+function isTurnExpired(leadMs) {
+    if (!globalTurnExpiryMs) return false;
+    return Date.now() + (leadMs || 0) >= globalTurnExpiryMs;
+}
+
+// Replaces (never discards) TURN credentials when refreshed; drops Google STUN when TURN is present.
+function updateIceServers(turnUrl, turnUser, turnPass) {
+    var urls = normalizeTurnUrls(turnUrl);
+    var user = String(turnUser == null ? "" : turnUser).trim();
+    var pass = String(turnPass == null ? "" : turnPass);
+    if (urls.length > 0 && user && pass) {
+        var nextExpiry = parseTurnExpiryMs(user);
+        globalTurnExpiryMs = nextExpiry;
+        globalIceServers = [{ urls: urls, username: user, credential: pass }];
+    } else if (globalIceServers.length === 0) {
+        globalTurnExpiryMs = 0;
+        globalIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+    }
+    return globalIceServers.slice();
+}
+
 function stopStreamTracks(stream) {
     if (!stream || typeof stream.getTracks !== 'function') return;
     stream.getTracks().forEach(function(t) {
         try { t.stop(); } catch (e) {}
     });
+}
+
+function trackSessionLocalStream(session, stream) {
+    if (!session || !stream) return;
+    if (!session._aipbxLocalStreams) session._aipbxLocalStreams = [];
+    if (session._aipbxLocalStreams.indexOf(stream) === -1) {
+        session._aipbxLocalStreams.push(stream);
+    }
 }
 
 function acquireMediaStream(constraints, timeoutMs) {
@@ -90,8 +208,52 @@ function acquireMediaStream(constraints, timeoutMs) {
     });
 }
 
+function getActiveSessions() {
+    var list = [];
+    if (currentSession && !(currentSession.isEnded && currentSession.isEnded())) {
+        list.push(currentSession);
+    }
+    if (consult) {
+        if (consult.main && !(consult.main.isEnded && consult.main.isEnded()) && list.indexOf(consult.main) === -1) {
+            list.push(consult.main);
+        }
+        if (consult.leg && !(consult.leg.isEnded && consult.leg.isEnded()) && list.indexOf(consult.leg) === -1) {
+            list.push(consult.leg);
+        }
+    }
+    return list;
+}
+
 function hasActiveCall() {
-    return !!(currentSession && !(currentSession.isEnded && currentSession.isEnded()));
+    return getActiveSessions().length > 0;
+}
+
+function clearIceRetryTimers() {
+    for (var i = 0; i < iceRetryTimers.length; i++) {
+        clearTimeout(iceRetryTimers[i]);
+    }
+    iceRetryTimers = [];
+}
+
+function markSessionPendingIceRestart(session) {
+    if (!session) return;
+    if (!pendingIceRestart) pendingIceRestart = [];
+    if (pendingIceRestart.indexOf(session) === -1) pendingIceRestart.push(session);
+}
+
+function unmarkSessionPendingIceRestart(session) {
+    if (!pendingIceRestart || !session) return;
+    var idx = pendingIceRestart.indexOf(session);
+    if (idx !== -1) pendingIceRestart.splice(idx, 1);
+    if (pendingIceRestart.length === 0) pendingIceRestart = null;
+}
+
+function isSessionPendingIceRestart(session) {
+    return !!(pendingIceRestart && session && pendingIceRestart.indexOf(session) !== -1);
+}
+
+function isPcClosed(pc) {
+    return !pc || pc.signalingState === "closed" || pc.connectionState === "closed";
 }
 
 // A new path for the call's audio: a re-INVITE with fresh ICE credentials, so the media
@@ -101,35 +263,73 @@ function hasActiveCall() {
 // without candidates and Asterisk answers without ICE ("Media Renegotiation Failed", the
 // call drops). The local description is held until a relay candidate is in it or the new
 // gathering is done (4 s at most). Same logic as webrtc_ice.js on the web.
-function iceRestartNow(reason) {
-    clearTimeout(iceRetryTimer);
-    iceRetryTimer = null;
-    var s = currentSession, pc = s && s.connection;
-    if (!hasActiveCall() || pendingIceRestart !== s) {
-        pendingIceRestart = null;
+function iceRestartSession(s, reason, attempt) {
+    var tries = attempt || 0;
+    if (!s || (s.isEnded && s.isEnded()) || !isSessionPendingIceRestart(s)) {
+        unmarkSessionPendingIceRestart(s);
         return;
     }
-    if (!pc || !(s.isEstablished && s.isEstablished()) || !ua || !ua.isConnected()) return;
+    var pc = s.connection;
+    if (isPcClosed(pc)) {
+        unmarkSessionPendingIceRestart(s);
+        return;
+    }
+    if (!(s.isEstablished && s.isEstablished()) || !ua || !(ua.isConnected && ua.isConnected())) return;
     if (pc.__aipbxIceRestarting) return;
     pc.__aipbxIceRestarting = true;
-    var orig = pc.setLocalDescription, sawGathering = false;
+
+    // Push refreshed TURN/ICE servers into the existing RTCPeerConnection before restarting ICE.
+    if (typeof pc.setConfiguration === 'function' && globalIceServers.length > 0) {
+        try {
+            pc.setConfiguration({ iceServers: globalIceServers });
+        } catch (e) {
+            log("pc.setConfiguration skipped: " + e);
+        }
+    }
+
+    var orig = pc.setLocalDescription;
+    var sawGathering = false;
+    var restored = false;
+    var guardTimer = null;
+
     function onState() { if (pc.iceGatheringState === "gathering") sawGathering = true; }
     pc.addEventListener("icegatheringstatechange", onState);
+
+    function onOfferFailed() { restore(); }
+    if (typeof s.on === 'function') {
+        s.on("peerconnection:createofferfailed", onOfferFailed);
+    }
+
     function cleanup() {
+        clearTimeout(guardTimer);
+        guardTimer = null;
         pc.removeEventListener("icegatheringstatechange", onState);
+        if (typeof s.removeListener === 'function') {
+            try { s.removeListener("peerconnection:createofferfailed", onOfferFailed); } catch (e) {}
+        }
         pc.__aipbxIceRestarting = false;
     }
+
     function restore() {
+        if (restored) return;
+        restored = true;
         if (pc.setLocalDescription === setLocalDescription) pc.setLocalDescription = orig;
         cleanup();
     }
+
     function setLocalDescription() {
-        pc.setLocalDescription = orig;
+        clearTimeout(guardTimer);
+        guardTimer = null;
+        if (pc.setLocalDescription === setLocalDescription) pc.setLocalDescription = orig;
         var args = arguments;
         return Promise.resolve().then(function() { return orig.apply(pc, args); }).then(function() {
             return new Promise(function(resolve) {
                 var t0 = Date.now();
                 (function poll() {
+                    if (isPcClosed(pc)) {
+                        cleanup();
+                        return resolve();
+                    }
                     var sdp = (pc.localDescription && pc.localDescription.sdp) || "";
                     if (/ typ relay /.test(sdp) || (sawGathering && pc.iceGatheringState === "complete") || Date.now() - t0 > 4000) {
                         cleanup();
@@ -143,17 +343,34 @@ function iceRestartNow(reason) {
             throw error;
         });
     }
+
     pc.setLocalDescription = setLocalDescription;
+    // Safety net: if createOffer rejects without calling setLocalDescription, release lock within 5s.
+    guardTimer = setTimeout(function() {
+        if (pc.__aipbxIceRestarting && pc.setLocalDescription === setLocalDescription) {
+            log("ICE restart safety restore after createOffer stall");
+            restore();
+        }
+    }, 5000);
+
     try {
         if (s.renegotiate({ rtcOfferConstraints: { iceRestart: true } })) {
-            pendingIceRestart = null;
+            unmarkSessionPendingIceRestart(s);
             log("ICE restart (" + reason + ")");
         } else {
             restore();
-            iceRetryTimer = setTimeout(function() {
-                iceRetryTimer = null;
-                if (pendingIceRestart === s && currentSession === s) iceRestartNow(reason);
-            }, 350);
+            if (tries < MAX_ICE_RESTART_RETRIES) {
+                var delay = Math.min(350 * (tries + 1), 2000);
+                var tid = setTimeout(function() {
+                    if (isSessionPendingIceRestart(s) && !(s.isEnded && s.isEnded())) {
+                        iceRestartSession(s, reason, tries + 1);
+                    }
+                }, delay);
+                iceRetryTimers.push(tid);
+            } else {
+                unmarkSessionPendingIceRestart(s);
+                log("ICE restart aborted after " + MAX_ICE_RESTART_RETRIES + " retries");
+            }
         }
     } catch (e) {
         restore();
@@ -161,10 +378,22 @@ function iceRestartNow(reason) {
     }
 }
 
+function iceRestartNow(reason) {
+    clearIceRetryTimers();
+    if (!pendingIceRestart || pendingIceRestart.length === 0) return;
+    var list = pendingIceRestart.slice();
+    for (var i = 0; i < list.length; i++) {
+        iceRestartSession(list[i], reason, 0);
+    }
+}
+
 // Called by the app when the default network changes.
 function onNetworkChanged() {
-    if (!hasActiveCall()) return;
-    pendingIceRestart = currentSession;
+    var active = getActiveSessions();
+    if (active.length === 0) return;
+    for (var i = 0; i < active.length; i++) {
+        markSessionPendingIceRestart(active[i]);
+    }
     iceRestartNow("network changed");
 }
 
@@ -175,19 +404,44 @@ function capIceGathering(pc) {
     if (pc.__aipbxIceCap) return;  // the handlers attach more than once per call
     pc.__aipbxIceCap = true;
     var done = false, timer = null;
+    function clearCapTimer() {
+        if (timer !== null) {
+            clearTimeout(timer);
+            timer = null;
+        }
+    }
     function finish() {
-        if (done || pc.iceGatheringState === "complete") return;
+        clearCapTimer();
+        if (done || isPcClosed(pc) || pc.iceGatheringState === "complete") return;
         done = true;
         try { pc.dispatchEvent(new RTCPeerConnectionIceEvent("icecandidate", { candidate: null })); } catch (e) {}
     }
     pc.addEventListener("icegatheringstatechange", function() {
-        if (pc.iceGatheringState === "gathering") { done = false; clearTimeout(timer); timer = null; }
+        if (pc.iceGatheringState === "gathering") {
+            done = false;
+            clearCapTimer();
+        } else if (pc.iceGatheringState === "complete") {
+            done = true;
+            clearCapTimer();
+        }
+    });
+    pc.addEventListener("connectionstatechange", function() {
+        if (pc.connectionState === "closed") {
+            done = true;
+            clearCapTimer();
+        }
     });
     pc.addEventListener("icecandidate", function(e) {
-        if (!e.candidate || done) return;
+        if (!e.candidate) {
+            done = true;
+            clearCapTimer();
+            return;
+        }
+        if (done) return;
         if (/ typ relay /.test(e.candidate.candidate || "")) {
-            clearTimeout(timer); timer = setTimeout(finish, 300);
-        } else if (!timer) {
+            clearCapTimer();
+            timer = setTimeout(finish, 300);
+        } else if (timer === null) {
             timer = setTimeout(finish, 3000);
         }
     });
@@ -198,17 +452,61 @@ window.onerror = function(msg, url, lineNo, columnNo, error) {
     return false;
 };
 
+if (typeof window.addEventListener === 'function') {
+    window.addEventListener('unhandledrejection', function(event) {
+        var r = event && event.reason;
+        log("Unhandled Promise Rejection: " + (r && r.message ? r.message : String(r)));
+    });
+}
+
 function notifyEngineReady() {
     log("Phone engine HTML DOM ready. isSecureContext=" + window.isSecureContext + ", mediaDevices=" + (typeof navigator.mediaDevices));
-    if (window.AndroidBridge && window.AndroidBridge.onEngineReady) {
-        window.AndroidBridge.onEngineReady();
-    }
+    bridgeCall("onEngineReady");
 }
 
 if (document.readyState === 'complete' || document.readyState === 'interactive') {
     setTimeout(notifyEngineReady, 50);
 } else {
     window.addEventListener('DOMContentLoaded', notifyEngineReady);
+}
+
+// Stops all local media tracks owned by a session without necessarily clearing shared DOM elements.
+function stopSessionTracks(session) {
+    if (!session) return;
+    if (session._tracksStopped) return;
+    session._tracksStopped = true;
+    if (session.connection) {
+        try {
+            if (typeof session.connection.getSenders === 'function') {
+                session.connection.getSenders().forEach(function(sender) {
+                    if (sender && sender.track) {
+                        try {
+                            sender.track.stop();
+                            log("Stopped sender track: " + sender.track.kind);
+                        } catch (e) {
+                            log("Error stopping sender track: " + e);
+                        }
+                    }
+                });
+            }
+            if (typeof session.connection.getLocalStreams === 'function') {
+                session.connection.getLocalStreams().forEach(function(stream) {
+                    stopStreamTracks(stream);
+                });
+            }
+        } catch (e) {
+            log("Error during connection media cleanup: " + e);
+        }
+    }
+    if (session._localMediaStream) {
+        stopStreamTracks(session._localMediaStream);
+    }
+    if (Array.isArray(session._aipbxLocalStreams)) {
+        session._aipbxLocalStreams.forEach(function(stream) {
+            stopStreamTracks(stream);
+        });
+        session._aipbxLocalStreams = [];
+    }
 }
 
 function cleanupMedia(session) {
@@ -221,52 +519,28 @@ function cleanupMedia(session) {
         s._mediaCleaned = true;
     }
     log("Cleaning up media streams and tracks...");
-    if (s && s.connection) {
-        try {
-            if (s.connection.getSenders) {
-                var senders = s.connection.getSenders();
-                senders.forEach(function(sender) {
-                    if (sender && sender.track) {
-                        try {
-                            sender.track.stop();
-                            log("Stopped sender track: " + sender.track.kind);
-                        } catch (e) {
-                            log("Error stopping sender track: " + e);
-                        }
-                    }
-                });
-            }
-            if (s.connection.getLocalStreams) {
-                var localStreams = s.connection.getLocalStreams();
-                localStreams.forEach(function(stream) {
-                    if (stream && stream.getTracks) {
-                        stream.getTracks().forEach(function(track) {
-                            try {
-                                track.stop();
-                                log("Stopped local stream track: " + track.kind);
-                            } catch (e) {}
-                        });
-                    }
-                });
-            }
-        } catch (e) {
-            log("Error during connection media cleanup: " + e);
+    stopSessionTracks(s);
+
+    // Only clear shared DOM elements when tearing down the active session (or when none is active).
+    if (!s || !currentSession || s === currentSession) {
+        var remoteAudio = document.getElementById('remoteAudio');
+        if (remoteAudio) {
+            try {
+                remoteAudio.pause();
+                remoteAudio.srcObject = null;
+            } catch (e) {}
         }
+        clearVideo();
     }
-    var remoteAudio = document.getElementById('remoteAudio');
-    if (remoteAudio) {
-        try {
-            remoteAudio.pause();
-            remoteAudio.srcObject = null;
-        } catch (e) {}
-    }
-    clearVideo();
     log("Media cleanup finished.");
 }
 
 var boundPeerConnections = typeof WeakSet === 'function' ? new WeakSet() : null;
 
-function bindRemoteAudioTrack(track, stream) {
+function bindRemoteAudioTrack(track, stream, ownerSession) {
+    if (ownerSession && currentSession && ownerSession !== currentSession && (!consult || ownerSession !== consult.leg)) {
+        return;
+    }
     var remoteAudio = document.getElementById('remoteAudio');
     if (!remoteAudio || !track) return;
     var current = remoteAudio.srcObject;
@@ -280,16 +554,29 @@ function bindRemoteAudioTrack(track, stream) {
     remoteAudio.muted = false;
     remoteAudio.volume = 1.0;
     remoteAudio.play().then(function() {
-        log("Remote audio playing successfully");
-        if (window.AndroidBridge && window.AndroidBridge.onRemoteAudioPlaying) {
-            window.AndroidBridge.onRemoteAudioPlaying();
+        if (ownerSession && currentSession && ownerSession !== currentSession && (!consult || ownerSession !== consult.leg)) {
+            return;
         }
+        log("Remote audio playing successfully");
+        bridgeCall("onRemoteAudioPlaying");
     }).catch(function(err) {
         log("Audio play error: " + err);
     });
 }
 
-function attachPeerConnectionHandlers(pc) {
+function attachSessionAudio(session) {
+    var pc = session && session.connection;
+    if (!pc || typeof pc.getReceivers !== 'function') return;
+    var tracks = [];
+    pc.getReceivers().forEach(function(r) {
+        if (r && r.track && r.track.kind === 'audio') tracks.push(r.track);
+    });
+    if (tracks.length > 0) {
+        bindRemoteAudioTrack(tracks[0], new MediaStream(tracks), session);
+    }
+}
+
+function attachPeerConnectionHandlers(pc, ownerSession) {
     if (!pc) return;
     if (boundPeerConnections) {
         if (boundPeerConnections.has(pc)) return;
@@ -309,6 +596,9 @@ function attachPeerConnectionHandlers(pc) {
     });
     var iceGatherT0 = Date.now();
     pc.addEventListener('icegatheringstatechange', function() {
+        if (pc.iceGatheringState === 'gathering') {
+            iceGatherT0 = Date.now();
+        }
         var elapsed = ((Date.now() - iceGatherT0) / 1000).toFixed(2);
         log("ICE Gathering State: " + pc.iceGatheringState + " (" + elapsed + "s)");
     });
@@ -331,7 +621,7 @@ function attachPeerConnectionHandlers(pc) {
             receivers.forEach(function(r) {
                 if (r.track && r.track.kind === 'audio') {
                     log("Found existing remote audio track on receiver: " + r.track.id);
-                    bindRemoteAudioTrack(r.track, null);
+                    bindRemoteAudioTrack(r.track, null, ownerSession);
                 }
             });
         }
@@ -342,12 +632,12 @@ function attachPeerConnectionHandlers(pc) {
     // Standard track event only: onaddstream was removed, attaching the stream twice made the audio stutter
     pc.addEventListener('track', function(event) {
         if (event.track.kind === 'video') {
-            attachRemoteVideo(event.track);
+            attachRemoteVideo(event.track, ownerSession);
             return;
         }
         log("Received remote audio track: " + event.track.kind + " (enabled=" + event.track.enabled + ", readyState=" + event.track.readyState + ")");
         var stream = (event.streams && event.streams[0]) ? event.streams[0] : null;
-        bindRemoteAudioTrack(event.track, stream);
+        bindRemoteAudioTrack(event.track, stream, ownerSession);
     });
 }
 
@@ -355,6 +645,7 @@ function attachPeerConnectionHandlers(pc) {
 // video: {w, h, fps} from the app (server limits) or null for audio only.
 var videoActive = false;
 var cameraFacing = 'user';
+var localCameraEnabled = true;
 
 function videoConstraint(video) {
     if (!video) return false;
@@ -372,7 +663,7 @@ function videoCallStream(video) {
     return acquireMediaStream({ audio: true, video: videoConstraint(video) })
         .catch(function(err) {
             log("Camera unavailable, audio only: " + err);
-            if (window.AndroidBridge && window.AndroidBridge.onCameraUnavailable) window.AndroidBridge.onCameraUnavailable();
+            bridgeCall("onCameraUnavailable");
             return acquireMediaStream({ audio: true, video: false });
         });
 }
@@ -386,14 +677,15 @@ function setVideoActive(active) {
     if (videoActive === active) return;
     videoActive = active;
     log("Video active: " + active);
-    if (window.AndroidBridge && window.AndroidBridge.onVideoActive) window.AndroidBridge.onVideoActive(active);
+    bridgeCall("onVideoActive", !!active);
 }
 
-function localVideoSender() {
-    var pc = currentSession && currentSession.connection;
+function localVideoSender(session) {
+    var s = session || currentSession;
+    var pc = s && s.connection;
     if (!pc || !pc.getSenders) return null;
     var found = null;
-    pc.getSenders().forEach(function(s) { if (s.track && s.track.kind === 'video') found = s; });
+    pc.getSenders().forEach(function(sender) { if (sender && sender.track && sender.track.kind === 'video') found = sender; });
     return found;
 }
 
@@ -403,6 +695,7 @@ function updateLocalPreview() {
     if (!sender || !el) return;
     el.srcObject = new MediaStream([sender.track]);
     el.style.display = 'block';
+    el.style.opacity = localCameraEnabled ? '1' : '0.25';
     el.className = cameraFacing === 'user' ? 'mirror' : '';
     el.play().catch(function() {});
     setVideoActive(true);
@@ -410,8 +703,9 @@ function updateLocalPreview() {
 
 // A video track counts once pictures arrive (a declined video stream
 // gives a track that never unmutes).
-function attachRemoteVideo(track) {
+function attachRemoteVideo(track, ownerSession) {
     var show = function() {
+        if (ownerSession && currentSession && ownerSession !== currentSession) return;
         var el = document.getElementById('remoteVideo');
         if (!el) return;
         el.srcObject = new MediaStream([track]);
@@ -430,76 +724,227 @@ function clearVideo() {
     var lv = document.getElementById('localVideo');
     if (lv) { lv.style.display = 'none'; lv.style.opacity = '1'; }
     cameraFacing = 'user';
+    localCameraEnabled = true;
+    cameraSwitching = false;
     setVideoActive(false);
 }
 
-// Camera off/on: the stream stays, the other side sees black.
+// Camera off/on: sync both JsSIP's _videoMuted flag and the live sender track so
+// hold->resume or ICE restart (renegotiate -> _setLocalMediaStatus) never silently
+// turns the user's camera back on.
 function toggleCamera(enabled) {
+    var on = !!enabled;
+    localCameraEnabled = on;
+    if (currentSession) {
+        try {
+            if (on && typeof currentSession.unmute === 'function') {
+                currentSession.unmute({ audio: false, video: true });
+            } else if (!on && typeof currentSession.mute === 'function') {
+                currentSession.mute({ audio: false, video: true });
+            }
+        } catch (e) {}
+    }
     var sender = localVideoSender();
-    if (!sender) return;
-    sender.track.enabled = !!enabled;
+    if (sender && sender.track) {
+        var holdState = (currentSession && typeof currentSession.isOnHold === 'function') ? currentSession.isOnHold() : null;
+        var held = !!(holdState && (holdState.local || holdState.remote));
+        sender.track.enabled = on && !held;
+    }
     var el = document.getElementById('localVideo');
-    if (el) el.style.opacity = enabled ? '1' : '0.25';
+    if (el) el.style.opacity = on ? '1' : '0.25';
 }
 
 // Front <-> back camera: a new track replaces the old one in place.
 function switchCamera() {
-    var sender = localVideoSender();
-    if (!sender) return;
+    if (cameraSwitching) return;
+    var session = currentSession;
+    var sender = localVideoSender(session);
+    if (!session || !sender || !sender.track) return;
     var old = sender.track;
     var next = cameraFacing === 'user' ? 'environment' : 'user';
     var settings = old.getSettings ? old.getSettings() : {};
-    navigator.mediaDevices.getUserMedia({ video: {
+    cameraSwitching = true;
+
+    acquireMediaStream({ video: {
         facingMode: { exact: next },
         width: settings.width ? { ideal: settings.width } : undefined,
         height: settings.height ? { ideal: settings.height } : undefined,
         frameRate: settings.frameRate ? { ideal: settings.frameRate } : undefined
-    } }).then(function(stream) {
-        var track = stream.getVideoTracks()[0];
-        track.enabled = old.enabled;
+    } }, 8000).then(function(stream) {
+        var tracks = stream.getVideoTracks ? stream.getVideoTracks() : [];
+        var track = tracks[0];
+        if (!track || session !== currentSession || (session.isEnded && session.isEnded())) {
+            stopStreamTracks(stream);
+            return;
+        }
+        track.enabled = localCameraEnabled && old.enabled;
         return sender.replaceTrack(track).then(function() {
-            old.stop();
+            if (session !== currentSession || (session.isEnded && session.isEnded())) {
+                stopStreamTracks(stream);
+                return;
+            }
+            try { old.stop(); } catch (e) {}
+            trackSessionLocalStream(session, stream);
             cameraFacing = next;
             updateLocalPreview();
+        }).catch(function(err) {
+            stopStreamTracks(stream);
+            throw err;
         });
-    }).catch(function(e) { log("switchCamera failed: " + e); });
+    }).catch(function(e) {
+        log("switchCamera failed: " + e);
+    }).then(function() {
+        cameraSwitching = false;
+    });
+}
+
+// Check whether a provisional SDP offers an active remote-to-local audio stream
+// (port > 0, non-0.0.0.0 connection address, and direction sendrecv or sendonly;
+// ignore rejected port-0, RFC 2543 0.0.0.0 hold, inactive, or recvonly).
+function hasActiveRemoteAudioSdp(sdp) {
+    if (!sdp || typeof sdp !== 'string') return false;
+    var lines = sdp.split(/\r?\n/);
+    var sessionDirection = 'sendrecv';
+    var sessionZeroAddr = false;
+    var inAudio = false;
+    var audioActive = false;
+    var audioDirection = null;
+    var audioZeroAddr = null;
+
+    function sectionIsActive() {
+        if (!inAudio || !audioActive) return false;
+        var isZero = audioZeroAddr !== null ? audioZeroAddr : sessionZeroAddr;
+        if (isZero) return false;
+        var dir = audioDirection || sessionDirection;
+        return dir === 'sendrecv' || dir === 'sendonly';
+    }
+
+    for (var i = 0; i < lines.length; i++) {
+        var line = lines[i].trim();
+        if (line.indexOf('m=') === 0) {
+            if (sectionIsActive()) return true;
+            inAudio = false;
+            audioActive = false;
+            audioDirection = null;
+            audioZeroAddr = null;
+            var m = /^m=audio\s+(\d+)\b/i.exec(line);
+            if (m) {
+                inAudio = true;
+                audioActive = parseInt(m[1], 10) > 0;
+            }
+            continue;
+        }
+        if (line.indexOf('c=IN ') === 0) {
+            var z = /\s(0\.0\.0\.0|::)(?:\/\d+)?$/.test(line);
+            if (inAudio) audioZeroAddr = z;
+            else sessionZeroAddr = z;
+            continue;
+        }
+        if (line === 'a=sendrecv' || line === 'a=sendonly' || line === 'a=recvonly' || line === 'a=inactive') {
+            var d = line.slice(2);
+            if (inAudio) audioDirection = d;
+            else sessionDirection = d;
+        }
+    }
+    return sectionIsActive();
+}
+
+function startKeepaliveTimer() {
+    if (keepaliveTimer !== null) return;
+    keepaliveTimer = setInterval(function() {
+        try {
+            if (authBlocked) return;
+            if (ua && ua.isConnected && ua.isConnected()) {
+                if (!ua.isRegistered || !ua.isRegistered()) {
+                    log("Periodic Keepalive: ua connected but not registered, calling ua.register()");
+                    ua.register();
+                }
+            }
+        } catch (e) {}
+    }, 30000);
+}
+
+function stopKeepaliveTimer() {
+    if (keepaliveTimer !== null) {
+        clearInterval(keepaliveTimer);
+        keepaliveTimer = null;
+    }
 }
 
 function initUA(wsUrl, sipUsername, password, domain, displayName, turnUrl, turnUser, turnPass) {
     try {
-        var normalizedTurnUrls = normalizeTurnUrls(turnUrl);
-        var configKey = wsUrl + "|" + sipUsername + "|" + domain;
+        if (window.JsSIP && JsSIP.debug && typeof JsSIP.debug.disable === 'function') {
+            JsSIP.debug.disable();
+        }
 
-        // Future calls use the current ICE configuration even when the SIP UA is reused.
-        globalIceServers = normalizedTurnUrls.length && turnUser && turnPass
-            ? [{ urls: normalizedTurnUrls, username: turnUser, credential: turnPass }]
-            : [{ urls: "stun:stun.l.google.com:19302" }];
+        var cleanWsUrl = String(wsUrl == null ? "" : wsUrl).trim();
+        var cleanUser = sanitizeSipUser(sipUsername);
+        var cleanDomain = sanitizeSipHost(domain);
+        var cleanDisplay = sanitizeDisplayName(displayName) || cleanUser;
 
-        // If the UA already runs with the same settings and is connected, do not stop it for nothing.
-        if (ua && currentConfigKey === configKey) {
+        if (!isValidWsUrl(cleanWsUrl) || !cleanUser || !cleanDomain) {
+            log("initUA rejected invalid SIP endpoint parameters");
+            bridgeCall("onStatusChanged", "DISCONNECTED");
+            return;
+        }
+
+        var configKey = cleanWsUrl + "|" + cleanUser + "|" + cleanDomain;
+        var credSig = credentialFingerprint(password, cleanDisplay);
+
+        // Always apply fresh TURN/ICE settings so future calls & ICE restarts use rotated credentials.
+        if (normalizeTurnUrls(turnUrl).length > 0 && turnUser && turnPass) {
+            updateIceServers(turnUrl, turnUser, turnPass);
+        } else {
+            globalTurnExpiryMs = 0;
+            globalIceServers = [{ urls: "stun:stun.l.google.com:19302" }];
+        }
+
+        var sameConfig = !!(ua && currentConfigKey === configKey);
+        var sameCreds = (currentCredentialSig === credSig);
+
+        // If credentials changed (e.g. rotated SIP password), clear auth block and update or recreate UA.
+        if (!sameCreds) {
+            authBlocked = false;
+        }
+
+        // If the UA already runs with the exact same settings & credentials, keep it alive.
+        if (sameConfig && sameCreds) {
             if (ua.isConnected && ua.isConnected()) {
                 if (ua.isRegistered && ua.isRegistered()) {
-                    log("initUA: UA already connected and registered for " + sipUsername + ", keeping alive.");
-                    if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("CONNECTED");
+                    log("initUA: UA already connected and registered, keeping alive.");
+                    bridgeCall("onStatusChanged", "CONNECTED");
                     return;
-                } else {
+                } else if (!authBlocked) {
                     log("initUA: UA connected but not registered, re-registering...");
                     ua.register();
                     return;
                 }
+            } else if (uaState === "CONNECTING" && (Date.now() - uaConnectingSince) < 15000) {
+                log("initUA: UA handshake already in progress, skipping duplicate start.");
+                return;
             }
         }
 
-        // A call in progress: stopping the UA would end it. JsSIP reconnects the socket
-        // by itself; the ICE restart follows once it is back.
-        if (ua && currentConfigKey === configKey && hasActiveCall()) {
+        // A call in progress: stopping the UA would drop it.
+        if (sameConfig && hasActiveCall()) {
             log("initUA: call in progress, keeping the UA");
-            pendingIceRestart = currentSession;
+            if (!sameCreds && typeof ua.set === 'function') {
+                try {
+                    ua.set('password', password);
+                    ua.set('ha1', null);
+                    ua.set('display_name', cleanDisplay);
+                    currentCredentialSig = credSig;
+                } catch (e) {}
+            }
+            var active = getActiveSessions();
+            for (var i = 0; i < active.length; i++) markSessionPendingIceRestart(active[i]);
             try { if (!(ua.isConnected && ua.isConnected())) ua.start(); } catch (e) {}
             return;
         }
 
         currentConfigKey = configKey;
+        currentCredentialSig = credSig;
+        authBlocked = false;
 
         if (ua) {
             log("Stopping previous JsSIP UA...");
@@ -508,27 +953,30 @@ function initUA(wsUrl, sipUsername, password, domain, displayName, turnUrl, turn
             try { oldUa.stop(); } catch (e) {}
         }
 
-        log("Initializing JsSIP UA for " + sipUsername + " on " + wsUrl);
+        log("Initializing JsSIP UA for " + cleanUser + " on " + cleanWsUrl);
 
-        var socket = new JsSIP.WebSocketInterface(wsUrl);
+        var socket = new JsSIP.WebSocketInterface(cleanWsUrl);
 
         var configuration = {
             sockets: [socket],
-            uri: "sip:" + sipUsername + "@" + domain,
-            authorization_user: sipUsername,
+            uri: "sip:" + cleanUser + "@" + cleanDomain,
+            authorization_user: cleanUser,
             password: password,
-            display_name: displayName || sipUsername,
+            display_name: cleanDisplay,
             register: true,
             register_expires: 300, // 5 min: keeps mobile NAT bindings fresh
             session_timers: true,
             session_timers_refresh_method: 'update',
-            contact_uri: 'sip:' + sipUsername + '@192.0.2.1;transport=ws',
+            contact_uri: 'sip:' + cleanUser + '@192.0.2.1;transport=ws',
             connection_recovery_min_interval: 2,
             connection_recovery_max_interval: 15
         };
 
         var thisUa = new JsSIP.UA(configuration);
         ua = thisUa;
+        uaState = "CONNECTING";
+        uaConnectingSince = Date.now();
+        startKeepaliveTimer();
 
         // JsSIP 3.1.x only emits 'registered' on the initial transition from
         // unregistered -> registered; subsequent 200 OK REGISTER refreshes
@@ -547,8 +995,8 @@ function initUA(wsUrl, sipUsername, password, domain, displayName, turnUrl, turn
                     if (ua === thisUa && wasRegistered && response && response.status_code >= 200 && response.status_code < 300) {
                         var exp = tx.request.getHeader ? tx.request.getHeader('expires') : null;
                         if (String(exp) !== '0' && thisUa.isRegistered && thisUa.isRegistered()) {
-                            log("SIP REGISTER refresh confirmed for " + sipUsername);
-                            if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("CONNECTED");
+                            log("SIP REGISTER refresh confirmed");
+                            bridgeCall("onStatusChanged", "CONNECTED");
                         }
                     }
                 } catch (err) {}
@@ -558,77 +1006,99 @@ function initUA(wsUrl, sipUsername, password, domain, displayName, turnUrl, turn
 
         thisUa.on('connecting', function() {
             if (ua !== thisUa) return;
-            log("SIP connecting to " + wsUrl + "...");
-            if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("CONNECTING");
+            uaState = "CONNECTING";
+            uaConnectingSince = Date.now();
+            log("SIP connecting...");
+            bridgeCall("onStatusChanged", "CONNECTING");
         });
 
         thisUa.on('connected', function() {
             if (ua !== thisUa) return;
+            uaState = "CONNECTED";
             log("SIP WebSocket connected");
-            if (pendingIceRestart) iceRestartNow("SIP socket back after a network change");
+            if (pendingIceRestart && pendingIceRestart.length > 0) {
+                iceRestartNow("SIP socket back after a network change");
+            }
         });
 
         thisUa.on('registered', function() {
             if (ua !== thisUa) return;
-            log("SIP registered successfully as " + sipUsername);
-            if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("CONNECTED");
+            uaState = "CONNECTED";
+            authBlocked = false;
+            log("SIP registered successfully");
+            bridgeCall("onStatusChanged", "CONNECTED");
         });
 
         thisUa.on('unregistered', function() {
             if (ua !== thisUa) return;
             log("SIP unregistered");
-            if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("DISCONNECTED");
+            bridgeCall("onStatusChanged", "DISCONNECTED");
         });
 
         thisUa.on('registrationFailed', function(e) {
             if (ua !== thisUa) return;
-            log("SIP registration failed: " + (e ? (e.cause || JSON.stringify(e)) : "Unknown"));
-            if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("DISCONNECTED");
+            var code = (e && e.response && e.response.status_code) ? Number(e.response.status_code) : 0;
+            var cause = (e && e.cause) ? String(e.cause) : (code ? ("SIP " + code) : "Unknown");
+            log("SIP registration failed: " + cause + (code ? " (" + code + ")" : ""));
+            if (code === 401 || code === 403) {
+                authBlocked = true;
+                stopKeepaliveTimer();
+                bridgeCall("onAuthFailed", code, cause);
+            }
+            bridgeCall("onStatusChanged", "DISCONNECTED");
         });
 
         thisUa.on('disconnected', function() {
             if (ua !== thisUa) return;
+            uaState = "DISCONNECTED";
             log("SIP WebSocket disconnected");
-            if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("DISCONNECTED");
+            bridgeCall("onStatusChanged", "DISCONNECTED");
         });
 
         thisUa.on('newRTCSession', function(data) {
             if (ua !== thisUa) return;
-            var session = data.session;
+            var session = data && data.session;
+            if (!session) return;
+
+            // Outgoing consultation transfer leg created by consultStart(): do not replace currentSession or reject as busy.
+            if (consultCreating && session.direction === 'outgoing') {
+                log("newRTCSession: consultation leg created");
+                return;
+            }
+
             if (currentSession && currentSession !== session) {
-                // If there is already an active/ongoing call, reject the second incoming call with 486 Busy Here
-                // instead of wiping media and muting the current active call.
                 if (typeof currentSession.isEnded === 'function' && !currentSession.isEnded()) {
-                    log("newRTCSession: Active call in progress, rejecting second call with 486 Busy");
-                    try {
-                        session.terminate({
-                            status_code: 486,
-                            reason_phrase: "Busy Here"
-                        });
-                    } catch (e) {
-                        log("Error rejecting second call with 486: " + e.message);
+                    if (session.direction === 'incoming') {
+                        log("newRTCSession: Active call in progress, rejecting second incoming call with 486 Busy");
+                        try {
+                            session.terminate({
+                                status_code: 486,
+                                reason_phrase: "Busy Here"
+                            });
+                        } catch (e) {
+                            log("Error rejecting second call with 486: " + e.message);
+                        }
                     }
                     return;
                 }
-                log("newRTCSession: Cleaning up previous session");
+                log("newRTCSession: Cleaning up previous ended session");
                 cleanupMedia(currentSession);
             }
             currentSession = session;
             bindSessionEvents(session);
 
             if (session.direction === 'incoming') {
-                var rawName = session.remote_identity.display_name || session.remote_identity.uri.user || "";
-                var rawNumber = session.remote_identity.uri.user || "";
+                var ri = session.remote_identity || null;
+                var rawNumber = (ri && ri.uri && ri.uri.user) ? String(ri.uri.user) : "";
+                var rawName = (ri && ri.display_name) ? String(ri.display_name) : rawNumber;
 
                 var callerNumber = rawNumber.replace(/-mob-webrtc$|-webrtc$|-sip$/, '');
                 var callerName = (rawName === rawNumber) ? callerNumber : rawName.replace(/-mob-webrtc$|-webrtc$|-sip$/, '');
 
-                log("Incoming call from: " + callerName + " (" + callerNumber + ")");
+                log("Incoming call from " + maskTarget(callerNumber));
 
-                if (window.AndroidBridge) {
-                    if (window.AndroidBridge.setIncomingVideo) window.AndroidBridge.setIncomingVideo(offerHasVideo(data.request));
-                    window.AndroidBridge.onIncomingCall(callerName, callerNumber);
-                }
+                bridgeCall("setIncomingVideo", offerHasVideo(data.request));
+                bridgeCall("onIncomingCall", callerName, callerNumber);
             } else {
                 log("newRTCSession for outgoing session");
             }
@@ -637,8 +1107,9 @@ function initUA(wsUrl, sipUsername, password, domain, displayName, turnUrl, turn
         thisUa.start();
 
     } catch (err) {
-        log("Error initUA: " + err.message);
-        if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("DISCONNECTED");
+        uaState = "DISCONNECTED";
+        log("Error initUA: " + (err && err.message ? err.message : String(err)));
+        bridgeCall("onStatusChanged", "DISCONNECTED");
     }
 }
 
@@ -670,89 +1141,80 @@ function bindSessionEvents(session) {
         log("JsSIP setremotedescriptionfailed: " + err);
     });
 
-    // Check whether a provisional SDP offers an active remote-to-local audio stream
-    // (port > 0 and direction sendrecv or sendonly; ignore rejected port-0, inactive, or recvonly).
-    function hasActiveRemoteAudioSdp(sdp) {
-        if (!sdp || typeof sdp !== 'string') return false;
-        var lines = sdp.split(/\r?\n/);
-        var sessionDirection = 'sendrecv';
-        var inAudio = false;
-        var audioActive = false;
-        var audioDirection = null;
-        for (var i = 0; i < lines.length; i++) {
-            var line = lines[i].trim();
-            if (line.indexOf('m=') === 0) {
-                if (inAudio && audioActive) {
-                    var dir = audioDirection || sessionDirection;
-                    if (dir === 'sendrecv' || dir === 'sendonly') return true;
-                }
-                inAudio = false;
-                audioActive = false;
-                audioDirection = null;
-                var m = /^m=audio\s+(\d+)\b/i.exec(line);
-                if (m) {
-                    inAudio = true;
-                    audioActive = parseInt(m[1], 10) > 0;
-                }
-                continue;
-            }
-            if (line === 'a=sendrecv' || line === 'a=sendonly' || line === 'a=recvonly' || line === 'a=inactive') {
-                var d = line.slice(2);
-                if (inAudio) audioDirection = d;
-                else sessionDirection = d;
-            }
+    session.on('hold', function() {
+        if (currentSession !== session) return;
+        bridgeCall("onHoldStateChanged", true);
+    });
+
+    session.on('unhold', function() {
+        if (currentSession !== session) return;
+        // Re-enforce local camera privacy mute if camera was disabled before hold.
+        if (!localCameraEnabled) {
+            var sender = localVideoSender(session);
+            if (sender && sender.track) sender.track.enabled = false;
         }
-        if (inAudio && audioActive) {
-            var finalDir = audioDirection || sessionDirection;
-            if (finalDir === 'sendrecv' || finalDir === 'sendonly') return true;
-        }
-        return false;
-    }
+        bridgeCall("onHoldStateChanged", false);
+    });
 
     // Preserve progress notifications. Do not synthesize a second ringback over early media.
     var remoteOfferedMedia = false;
     var receivedRinging = false;
     session.on('progress', function(e) {
-        log("Call progress: " + (e.originator || ""));
-        if (e.originator === 'remote' && e.response) {
+        if (currentSession !== session) return;
+        log("Call progress: " + (e && e.originator ? e.originator : ""));
+        if (e && e.originator === 'remote' && e.response) {
             if (e.response.status_code === 180) receivedRinging = true;
             if (hasActiveRemoteAudioSdp(e.response.body)) remoteOfferedMedia = true;
         }
-        if (window.AndroidBridge) {
-            if (window.AndroidBridge.onProgressWithRingback) {
-                window.AndroidBridge.onProgressWithRingback(receivedRinging && !remoteOfferedMedia);
-            } else {
-                window.AndroidBridge.onCallProgress();
-            }
+        if (window.AndroidBridge && typeof window.AndroidBridge.onProgressWithRingback === 'function') {
+            bridgeCall("onProgressWithRingback", receivedRinging && !remoteOfferedMedia);
+        } else {
+            bridgeCall("onCallProgress");
         }
-        if (session.connection) attachPeerConnectionHandlers(session.connection);
+        if (session.connection) attachPeerConnectionHandlers(session.connection, session);
     });
 
     session.on('confirmed', function() {
+        if (currentSession !== session) return;
         log("Call confirmed/answered");
-        if (pendingIceRestart === session) iceRestartNow("call confirmed after network change");
+        if (isSessionPendingIceRestart(session)) iceRestartSession(session, "call confirmed after network change", 0);
         updateLocalPreview();
-        if (window.AndroidBridge) window.AndroidBridge.onCallConfirmed();
+        bridgeCall("onCallConfirmed");
     });
 
-    session.on('ended', function(e) {
-        log("Call ended: " + (e.cause || ""));
+    function onSessionFinished(label, cause) {
+        // Check if this was the main caller leg of an active consultation transfer.
+        if (consult && session === consult.main) {
+            if (consultOnMainEnded(session)) return;
+        }
+        unmarkSessionPendingIceRestart(session);
+        if (answeringSession === session) {
+            answeringSession = null;
+        }
+        if (currentSession !== session) {
+            stopSessionTracks(session);
+            return;
+        }
+        clearTimeout(holdRetryTimer);
+        holdRetryTimer = null;
+        log("Call " + label + ": " + cause);
         cleanupMedia(session);
-        if (pendingIceRestart === session) pendingIceRestart = null;
         currentSession = null;
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded(e.cause || "ENDED");
+        bridgeCall("onCallEnded", cause);
+    }
+
+    session.on('ended', function(e) {
+        onSessionFinished("ended", (e && e.cause) ? String(e.cause) : "ENDED");
     });
 
     session.on('failed', function(e) {
-        log("Call failed: " + (e.cause || ""));
-        cleanupMedia(session);
-        if (pendingIceRestart === session) pendingIceRestart = null;
-        currentSession = null;
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded(e.cause || "FAILED");
+        onSessionFinished("failed", (e && e.cause) ? String(e.cause) : "FAILED");
     });
 
     session.on('peerconnection', function(data) {
-        attachPeerConnectionHandlers(data.peerconnection);
+        if (data && data.peerconnection) {
+            attachPeerConnectionHandlers(data.peerconnection, session);
+        }
     });
 }
 
@@ -761,61 +1223,57 @@ function makeCall(target, domain, turnUrl, turnUser, turnPass, video) {
     try {
         if (!ua) {
             log("makeCall error: UA not initialized");
-            if (window.AndroidBridge) window.AndroidBridge.onCallEnded("NOT REGISTERED");
+            bridgeCall("onCallEnded", "NOT REGISTERED");
             return;
         }
 
-        // Clean up any previous session or media left over before a new call
+        // Clean up any previous session or media BEFORE starting a new call; clear currentSession first
+        // so the old session's ended callback cannot emit onCallEnded into the new outgoing call.
+        if (consult) {
+            consultClear();
+        }
         if (currentSession) {
             log("makeCall: Cleaning up previous session before placing new call");
+            var prevSession = currentSession;
+            currentSession = null;
             try {
-                if (typeof currentSession.isEnded === 'function' && !currentSession.isEnded()) {
-                    currentSession.terminate();
+                if (typeof prevSession.isEnded === 'function' && !prevSession.isEnded()) {
+                    prevSession.terminate();
                 }
             } catch (e) {}
-            cleanupMedia();
+            cleanupMedia(prevSession);
         }
 
-        var rawTarget = (target || "").trim();
-        var cleanTarget = /^cc[0-9]+$/.test(rawTarget) ? rawTarget : rawTarget.replace(/[^0-9*#+]/g, '');
+        var cleanTarget = sanitizeDialTarget(target, true);
         if (!cleanTarget) {
             log("makeCall error: Target is empty");
-            if (window.AndroidBridge) window.AndroidBridge.onCallEnded("INVALID NUMBER");
+            bridgeCall("onCallEnded", "INVALID NUMBER");
             return;
         }
 
-        var targetUri = "sip:" + cleanTarget + "@" + domain;
-        log("Placing call to: " + targetUri);
-
-        var iceServers = (globalIceServers && globalIceServers.length > 0) ? globalIceServers.slice() : [];
-        var extraTurnUrls = normalizeTurnUrls(turnUrl);
-        if (extraTurnUrls.length > 0 && turnUser && turnPass) {
-            var exists = iceServers.some(function(s) {
-                return JSON.stringify(normalizeTurnUrls(s.urls)) === JSON.stringify(extraTurnUrls);
-            });
-            if (!exists) {
-                iceServers.unshift({
-                    urls: extraTurnUrls,
-                    username: turnUser,
-                    credential: turnPass
-                });
-            }
+        var fallbackHost = (ua.configuration && ua.configuration.uri && ua.configuration.uri.host) ? ua.configuration.uri.host : "";
+        var cleanHost = sanitizeSipHost(domain || fallbackHost);
+        if (!cleanHost) {
+            log("makeCall error: Invalid SIP domain");
+            bridgeCall("onCallEnded", "INVALID DOMAIN");
+            return;
         }
-        // With TURN the public STUN server is NOT added.
-        var hasTurn = iceServers.some(function(s) {
-            var u = s.urls;
-            if (!u) return false;
-            if (typeof u === 'string') return u.indexOf("turn:") === 0 || u.indexOf("turns:") === 0;
-            return u.some(function(x) { return x.indexOf("turn:") === 0 || x.indexOf("turns:") === 0; });
-        });
-        var hasStun = iceServers.some(function(s) { return s.urls && (typeof s.urls === 'string' ? s.urls.indexOf("stun:") !== -1 : s.urls.some(function(u) { return u.indexOf("stun:") !== -1; })); });
-        if (!hasStun && !hasTurn) {
-            iceServers.push({ urls: "stun:stun.l.google.com:19302" });
+
+        var targetUri = "sip:" + cleanTarget + "@" + cleanHost;
+        log("Placing call to " + maskTarget(cleanTarget));
+
+        var iceServers;
+        if (normalizeTurnUrls(turnUrl).length > 0 && turnUser && turnPass) {
+            iceServers = updateIceServers(turnUrl, turnUser, turnPass);
+        } else if (globalIceServers && globalIceServers.length > 0) {
+            iceServers = globalIceServers.slice();
+        } else {
+            iceServers = [{ urls: "stun:stun.l.google.com:19302" }];
         }
 
         var pcHandlers = {
             peerconnection: function(e) {
-                attachPeerConnectionHandlers(e.peerconnection);
+                if (e && e.peerconnection) attachPeerConnectionHandlers(e.peerconnection, currentSession);
             }
         };
 
@@ -839,85 +1297,116 @@ function makeCall(target, domain, turnUrl, turnUser, turnPass, video) {
             if (callToken !== outgoingCallToken) return;
             log("makeCall: no media stream (" + ((err && err.name) ? (err.name + ": " + err.message) : String(err)) + ")");
             cleanupMedia();
-            if (window.AndroidBridge) window.AndroidBridge.onCallEnded("NO_MEDIA");
+            bridgeCall("onCallEnded", "NO_MEDIA");
         });
     } catch (err) {
-        log("Exception in makeCall: " + err.message);
+        log("Exception in makeCall: " + (err && err.message ? err.message : String(err)));
         cleanupMedia();
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded(err.message || "EXCEPTION");
+        bridgeCall("onCallEnded", (err && err.message) ? err.message : "EXCEPTION");
     }
 }
 
 function placeCall(targetUri, options) {
     try {
-        currentSession = ua.call(targetUri, options);
-        if (currentSession) {
-            bindSessionEvents(currentSession);
-            if (currentSession.connection) {
-                attachPeerConnectionHandlers(currentSession.connection);
+        var sess = ua.call(targetUri, options);
+        if (sess) {
+            currentSession = sess;
+            if (options && options.mediaStream) {
+                trackSessionLocalStream(sess, options.mediaStream);
+            }
+            bindSessionEvents(sess);
+            if (sess.connection) {
+                attachPeerConnectionHandlers(sess.connection, sess);
             }
         } else {
+            if (options && options.mediaStream) stopStreamTracks(options.mediaStream);
             log("makeCall: ua.call returned null");
             cleanupMedia();
-            if (window.AndroidBridge) window.AndroidBridge.onCallEnded("CALL FAILED");
+            bridgeCall("onCallEnded", "CALL FAILED");
         }
     } catch (err) {
-        log("Exception in placeCall: " + err.message);
+        if (options && options.mediaStream) stopStreamTracks(options.mediaStream);
+        log("Exception in placeCall: " + (err && err.message ? err.message : String(err)));
         cleanupMedia();
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded(err.message || "EXCEPTION");
+        bridgeCall("onCallEnded", (err && err.message) ? err.message : "EXCEPTION");
     }
 }
 
 function answerCall(video) {
     if (!currentSession || currentSession.direction !== 'incoming') {
         log("answerCall error: No active incoming session");
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded("NO_INCOMING_SESSION");
+        bridgeCall("onCallEnded", "NO_INCOMING_SESSION");
         return;
     }
     var session = currentSession;
+    if ((session.isEnded && session.isEnded()) || (session.isEstablished && session.isEstablished()) || answeringSession === session) {
+        log("answerCall ignored: session already answered, establishing, or ended");
+        return;
+    }
+    answeringSession = session;
+    var myAnswerToken = ++answerToken;
+
     var streamPromise = video
         ? videoCallStream(video)
         : acquireMediaStream({ audio: true, video: false });
 
     streamPromise.then(function(stream) {
-        if (session !== currentSession || session.isEnded()) {
+        if (myAnswerToken !== answerToken || session !== currentSession || (session.isEnded && session.isEnded()) || (session.isEstablished && session.isEstablished())) {
             stopStreamTracks(stream);
+            if (answeringSession === session) answeringSession = null;
             return;
         }
-        answerWith({ mediaStream: stream, pcConfig: { iceServers: globalIceServers } });
+        answerWith(session, { mediaStream: stream, pcConfig: { iceServers: globalIceServers } });
     }).catch(function(err) {
+        if (answeringSession === session) answeringSession = null;
+        if (myAnswerToken !== answerToken || session !== currentSession) return;
         log("answerCall: no media stream (" + ((err && err.name) ? (err.name + ": " + err.message) : String(err)) + ")");
         cleanupMedia(session);
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded("NO_MEDIA");
+        bridgeCall("onCallEnded", "NO_MEDIA");
     });
 }
 
-function answerWith(answerOptions) {
+function answerWith(session, answerOptions) {
     try {
-        if (currentSession && currentSession.direction === 'incoming') {
+        if (session && session === currentSession && session.direction === 'incoming' && !(session.isEnded && session.isEnded()) && !(session.isEstablished && session.isEstablished())) {
             log("Answering incoming call" + (answerOptions.mediaStream ? " with own stream" : ""));
-            currentSession.answer(answerOptions);
-            if (currentSession.connection) {
-                attachPeerConnectionHandlers(currentSession.connection);
+            if (answerOptions && answerOptions.mediaStream) {
+                trackSessionLocalStream(session, answerOptions.mediaStream);
+            }
+            session.answer(answerOptions);
+            if (session.connection) {
+                attachPeerConnectionHandlers(session.connection, session);
             }
         } else {
-            log("answerCall error: No active incoming session");
-            if (window.AndroidBridge) window.AndroidBridge.onCallEnded("NO_INCOMING_SESSION");
+            if (answerOptions && answerOptions.mediaStream) stopStreamTracks(answerOptions.mediaStream);
+            if (answeringSession === session) answeringSession = null;
+            log("answerCall ignored: session state changed before answer()");
         }
     } catch (err) {
-        log("Exception in answerCall: " + err.message);
-        cleanupMedia(currentSession);
-        currentSession = null;
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded("ANSWER_FAILED: " + (err.message || "EXCEPTION"));
+        if (answerOptions && answerOptions.mediaStream) stopStreamTracks(answerOptions.mediaStream);
+        if (answeringSession === session) answeringSession = null;
+        log("Exception in answerCall: " + (err && err.message ? err.message : String(err)));
+        if (session === currentSession && !(session.isEstablished && session.isEstablished())) {
+            cleanupMedia(session);
+            currentSession = null;
+            bridgeCall("onCallEnded", "ANSWER_FAILED: " + ((err && err.message) ? err.message : "EXCEPTION"));
+        }
     }
 }
 
 function rejectCall() {
+    answerToken++;
+    answeringSession = null;
     log("Rejecting incoming call (SIP 603 Decline)");
     if (currentSession) {
         var sess = currentSession;
+        if (sess.isEnded && sess.isEnded()) {
+            cleanupMedia(sess);
+            currentSession = null;
+            return;
+        }
         try {
-            if (!sess.isEstablished()) {
+            if (sess.direction === 'incoming' && !(sess.isEstablished && sess.isEstablished())) {
                 sess.terminate({
                     status_code: 603,
                     reason_phrase: "Decline"
@@ -926,10 +1415,10 @@ function rejectCall() {
                 sess.terminate();
             }
         } catch (e) {
-            log("Exception rejecting call: " + e.message);
+            log("Exception rejecting call: " + (e && e.message ? e.message : String(e)));
             cleanupMedia(sess);
             if (currentSession === sess) currentSession = null;
-            if (window.AndroidBridge) window.AndroidBridge.onCallEnded("REJECT_ERROR");
+            bridgeCall("onCallEnded", "REJECT_ERROR");
         }
     } else {
         cleanupMedia();
@@ -938,11 +1427,24 @@ function rejectCall() {
 
 function hangupCall() {
     outgoingCallToken++;
+    answerToken++;
+    answeringSession = null;
+    clearTimeout(holdRetryTimer);
+    holdRetryTimer = null;
     log("Terminating call");
+    if (consult) {
+        consultClear();
+    }
     if (currentSession) {
         var sess = currentSession;
+        if (sess.isEnded && sess.isEnded()) {
+            cleanupMedia(sess);
+            currentSession = null;
+            return;
+        }
         try {
-            if (!sess.isEstablished()) {
+            // Send 603 Decline ONLY for unanswered incoming calls; outgoing ringing calls send clean CANCEL.
+            if (sess.direction === 'incoming' && !(sess.isEstablished && sess.isEstablished())) {
                 sess.terminate({
                     status_code: 603,
                     reason_phrase: "Decline"
@@ -951,10 +1453,10 @@ function hangupCall() {
                 sess.terminate();
             }
         } catch (e) {
-            log("Exception terminating call: " + e.message);
+            log("Exception terminating call: " + (e && e.message ? e.message : String(e)));
             cleanupMedia(sess);
             if (currentSession === sess) currentSession = null;
-            if (window.AndroidBridge) window.AndroidBridge.onCallEnded("TERMINATE_ERROR");
+            bridgeCall("onCallEnded", "TERMINATE_ERROR");
         }
     } else {
         cleanupMedia();
@@ -963,67 +1465,421 @@ function hangupCall() {
 
 function transferCall(target, domain) {
     try {
-        if (!currentSession) {
-            log("transferCall error: No active session");
+        if (!currentSession || !(currentSession.isEstablished && currentSession.isEstablished())) {
+            log("transferCall error: No established session");
             return false;
         }
-        var cleanTarget = (target || "").replace(/[^0-9*#+]/g, '');
+        var cleanTarget = sanitizeDialTarget(target, false);
         if (!cleanTarget) {
             log("transferCall error: Invalid target number");
             return false;
         }
-        var targetHost = domain || (ua && ua.configuration && ua.configuration.uri ? ua.configuration.uri.host : "");
-        var targetUri = targetHost ? ("sip:" + cleanTarget + "@" + targetHost) : ("sip:" + cleanTarget);
-        log("Transferring call to: " + targetUri);
-        if (typeof currentSession.refer === 'function') {
-            currentSession.refer(targetUri);
-            log("SIP REFER successfully triggered for " + targetUri);
-            return true;
-        } else {
+        var fallbackHost = (ua && ua.configuration && ua.configuration.uri && ua.configuration.uri.host) ? ua.configuration.uri.host : "";
+        var cleanHost = sanitizeSipHost(domain || fallbackHost);
+        if (!cleanHost) {
+            log("transferCall error: Invalid SIP domain");
+            return false;
+        }
+        var targetUri = "sip:" + cleanTarget + "@" + cleanHost;
+        log("Transferring call to " + maskTarget(cleanTarget));
+        if (typeof currentSession.refer !== 'function') {
             log("currentSession.refer is not available");
             return false;
         }
+        // RFC 3515: REFER MUST include Contact header; JsSIP 3.1.2 omits it unless passed in extraHeaders.
+        var contact = currentSession._contact || (ua && ua.contact ? ua.contact.toString() : "");
+        var sub = currentSession.refer(targetUri, {
+            extraHeaders: contact ? ["Contact: " + contact] : [],
+            eventHandlers: {
+                requestSucceeded: function() {
+                    bridgeCall("onTransferState", "PENDING", cleanTarget);
+                },
+                requestFailed: function(e) {
+                    var why = (e && e.response)
+                        ? (e.response.status_code + (e.response.reason_phrase ? " " + e.response.reason_phrase : ""))
+                        : ((e && e.cause) ? String(e.cause) : "REFER_FAILED");
+                    log("SIP REFER rejected: " + why);
+                    bridgeCall("onTransferState", "FAILED", why);
+                },
+                accepted: function() {
+                    log("SIP REFER accepted (200 OK NOTIFY)");
+                    bridgeCall("onTransferState", "ACCEPTED", cleanTarget);
+                },
+                failed: function(e) {
+                    var line = e && e.status_line;
+                    var why = line ? (line.status_code + (line.reason_phrase ? " " + line.reason_phrase : "")) : "NOTIFY_FAILED";
+                    log("SIP REFER NOTIFY failed: " + why);
+                    bridgeCall("onTransferState", "FAILED", why);
+                }
+            }
+        });
+        if (!sub) {
+            log("SIP REFER returned falsy");
+            return false;
+        }
+        log("SIP REFER triggered");
+        return true;
     } catch (e) {
-        log("Exception in transferCall: " + e.message);
+        log("Exception in transferCall: " + (e && e.message ? e.message : String(e)));
         return false;
     }
+}
+
+// ---- Attended / consultation transfer ----
+
+function consultStart(target, domain) {
+    var main = currentSession;
+    if (!ua || !main || (main.isEnded && main.isEnded()) || !(main.isEstablished && main.isEstablished()) || consult || consultCreating) {
+        log("consultStart rejected: invalid state");
+        bridgeCall("onConsultStateChanged", "FAILED", "INVALID_STATE");
+        return false;
+    }
+    var cleanTarget = sanitizeDialTarget(target, false);
+    var fallbackHost = (ua.configuration && ua.configuration.uri && ua.configuration.uri.host) ? ua.configuration.uri.host : "";
+    var cleanHost = sanitizeSipHost(domain || fallbackHost);
+    if (!cleanTarget || !cleanHost) {
+        log("consultStart rejected: invalid target or domain");
+        bridgeCall("onConsultStateChanged", "FAILED", "INVALID_TARGET");
+        return false;
+    }
+
+    var holdState = (typeof main.isOnHold === 'function') ? main.isOnHold() : { local: false };
+    if (!holdState.local) {
+        var held = false;
+        try { held = main.hold({ useUpdate: true }) !== false; } catch (e) { held = false; }
+        if (!held) {
+            log("consultStart aborted: could not hold main call");
+            bridgeCall("onConsultStateChanged", "FAILED", "HOLD_FAILED");
+            return false;
+        }
+    }
+
+    var myToken = ++consultToken;
+    consult = {
+        main: main,
+        leg: null,
+        target: cleanTarget,
+        answered: false,
+        completing: false,
+        ringTimer: null,
+        completeTimer: null,
+        token: myToken
+    };
+    bridgeCall("onConsultStateChanged", "RINGING", cleanTarget);
+
+    acquireMediaStream({ audio: true, video: false }).then(function(stream) {
+        if (!consult || consult.token !== myToken || !ua || (main.isEnded && main.isEnded())) {
+            stopStreamTracks(stream);
+            return;
+        }
+        var targetUri = "sip:" + cleanTarget + "@" + cleanHost;
+        var leg = null;
+        var opts = {
+            mediaStream: stream,
+            pcConfig: { iceServers: globalIceServers.slice() },
+            sessionTimersExpires: 120,
+            eventHandlers: {
+                peerconnection: function(e) {
+                    if (e && e.peerconnection) attachPeerConnectionHandlers(e.peerconnection, leg);
+                },
+                confirmed: function() {
+                    if (!consult || consult.token !== myToken) return;
+                    clearTimeout(consult.ringTimer);
+                    consult.ringTimer = null;
+                    consult.answered = true;
+                    bridgeCall("onConsultStateChanged", "TALKING", cleanTarget);
+                },
+                failed: function() {
+                    if (leg) {
+                        unmarkSessionPendingIceRestart(leg);
+                        stopSessionTracks(leg);
+                    }
+                    if (!consult || consult.token !== myToken || consult.completing) return;
+                    consultResumeMain("CONSULT_FAILED");
+                },
+                ended: function() {
+                    if (leg) {
+                        unmarkSessionPendingIceRestart(leg);
+                        stopSessionTracks(leg);
+                    }
+                    if (!consult || consult.token !== myToken || consult.completing) return;
+                    consultResumeMain("CONSULT_ENDED");
+                }
+            }
+        };
+
+        try {
+            consultCreating = true;
+            leg = ua.call(targetUri, opts);
+        } catch (err) {
+            stopStreamTracks(stream);
+            log("consultStart ua.call error: " + err);
+            consultResumeMain("CONSULT_ERROR");
+            return;
+        } finally {
+            consultCreating = false;
+        }
+
+        if (!leg) {
+            stopStreamTracks(stream);
+            consultResumeMain("CONSULT_FAILED");
+            return;
+        }
+        trackSessionLocalStream(leg, stream);
+        consult.leg = leg;
+        if (leg.connection) attachPeerConnectionHandlers(leg.connection, leg);
+
+        consult.ringTimer = setTimeout(function() {
+            if (consult && consult.token === myToken && !consult.answered && consult.leg && !(consult.leg.isEnded && consult.leg.isEnded())) {
+                try { consult.leg.terminate(); } catch (e) {}
+            }
+        }, CONSULT_RING_TIMEOUT_MS);
+    }).catch(function(err) {
+        log("consultStart media error: " + err);
+        if (consult && consult.token === myToken) {
+            consultResumeMain("NO_MEDIA");
+        }
+    });
+    return true;
+}
+
+function consultComplete() {
+    if (!consult || !consult.answered || consult.completing) return false;
+    var main = consult.main;
+    var leg = consult.leg;
+    var dialog = leg && leg._dialog && leg._dialog.id;
+    if (!main || (main.isEnded && main.isEnded()) || !dialog || !leg.remote_identity || !leg.remote_identity.uri) {
+        bridgeCall("onConsultStateChanged", "FAILED", "NO_DIALOG");
+        return false;
+    }
+    consult.completing = true;
+    var myToken = consult.token;
+    var replaces = {
+        request: { call_id: dialog.call_id },
+        to_tag: dialog.remote_tag,
+        from_tag: dialog.local_tag
+    };
+    var contact = main._contact || (ua && ua.contact ? ua.contact.toString() : "");
+
+    function fail(why) {
+        if (!consult || consult.token !== myToken) return;
+        clearTimeout(consult.completeTimer);
+        consult.completeTimer = null;
+        consult.completing = false;
+        bridgeCall("onConsultStateChanged", "COMPLETE_FAILED", why || "REFER_FAILED");
+    }
+
+    consult.completeTimer = setTimeout(function() {
+        if (consult && consult.token === myToken && consult.completing) {
+            fail("timeout");
+        }
+    }, CONSULT_COMPLETE_TIMEOUT_MS);
+
+    try {
+        var sub = main.refer(leg.remote_identity.uri.toString(), {
+            replaces: replaces,
+            extraHeaders: contact ? ["Contact: " + contact] : [],
+            eventHandlers: {
+                requestFailed: function(e) {
+                    var why = (e && e.response) ? (e.response.status_code + " " + (e.response.reason_phrase || "")) : (e && e.cause || "REFER_FAILED");
+                    fail(why);
+                },
+                failed: function(e) {
+                    var why = (e && e.status_line) ? (e.status_line.status_code + " " + (e.status_line.reason_phrase || "")) : "NOTIFY_FAILED";
+                    fail(why);
+                },
+                accepted: function() {
+                    if (consult && consult.token === myToken) {
+                        clearTimeout(consult.completeTimer);
+                        consult.completeTimer = null;
+                    }
+                    bridgeCall("onConsultStateChanged", "COMPLETED", consult ? consult.target : "");
+                    consultFinish();
+                }
+            }
+        });
+        if (!sub) {
+            fail("REFER_REJECTED");
+            return false;
+        }
+        return true;
+    } catch (e) {
+        fail(e && e.message ? e.message : "EXCEPTION");
+        return false;
+    }
+}
+
+function consultBack() {
+    if (!consult) return;
+    consult.completing = false;
+    clearTimeout(consult.completeTimer);
+    consult.completeTimer = null;
+    var leg = consult.leg;
+    if (leg && !(leg.isEnded && leg.isEnded())) {
+        try { leg.terminate(); } catch (e) { consultResumeMain("CANCELLED"); }
+    } else {
+        consultResumeMain("CANCELLED");
+    }
+}
+
+function consultCancel() {
+    consultBack();
+}
+
+function consultResumeMain(reason) {
+    if (!consult) return;
+    var main = consult.main;
+    var leg = consult.leg;
+    clearTimeout(consult.ringTimer);
+    clearTimeout(consult.completeTimer);
+    consult = null;
+    if (leg) {
+        unmarkSessionPendingIceRestart(leg);
+        stopSessionTracks(leg);
+    }
+    bridgeCall("onConsultStateChanged", "IDLE", reason || "");
+    if (main && !(main.isEnded && main.isEnded())) {
+        currentSession = main;
+        attachSessionAudio(main);
+        (function tryUnhold(attempt) {
+            if (!main || (main.isEnded && main.isEnded()) || consult || currentSession !== main) return;
+            if (attempt > 0 && typeof main.isOnHold === 'function' && !main.isOnHold().local) return;
+            var ok = false;
+            try { ok = main.unhold({ useUpdate: true }) !== false; } catch (e) {}
+            if (!ok && attempt < 6) {
+                setTimeout(function() { tryUnhold(attempt + 1); }, 250);
+            }
+        })(0);
+    }
+}
+
+function consultFinish() {
+    var c = consult;
+    if (!c) return;
+    clearTimeout(c.ringTimer);
+    clearTimeout(c.completeTimer);
+    consult = null;
+    currentSession = null;
+    [c.leg, c.main].forEach(function(sess) {
+        if (!sess) return;
+        unmarkSessionPendingIceRestart(sess);
+        stopSessionTracks(sess);
+        if (!(sess.isEnded && sess.isEnded())) {
+            try { sess.terminate(); } catch (e) {}
+        }
+    });
+    cleanupMedia();
+    bridgeCall("onCallEnded", "TRANSFERRED");
+}
+
+function consultOnMainEnded(session) {
+    if (!consult || session !== consult.main) return false;
+    var leg = consult.leg;
+    var completing = consult.completing;
+    clearTimeout(consult.ringTimer);
+    clearTimeout(consult.completeTimer);
+    consult = null;
+    unmarkSessionPendingIceRestart(session);
+    stopSessionTracks(session);
+    if (completing || !leg || (leg.isEnded && leg.isEnded())) {
+        if (leg) {
+            unmarkSessionPendingIceRestart(leg);
+            stopSessionTracks(leg);
+            if (!(leg.isEnded && leg.isEnded())) { try { leg.terminate(); } catch (e) {} }
+        }
+        currentSession = null;
+        cleanupMedia();
+        bridgeCall("onConsultStateChanged", "IDLE", completing ? "COMPLETED" : "ENDED");
+        bridgeCall("onCallEnded", completing ? "TRANSFERRED" : "ENDED");
+        return true;
+    }
+    // Promote consult leg to primary active call when original caller hangs up.
+    currentSession = leg;
+    bindSessionEvents(leg);
+    attachSessionAudio(leg);
+    bridgeCall("onConsultStateChanged", "PROMOTED", "");
+    return true;
+}
+
+function consultClear() {
+    if (!consult) return;
+    clearTimeout(consult.ringTimer);
+    clearTimeout(consult.completeTimer);
+    var leg = consult.leg;
+    consult = null;
+    if (leg) {
+        unmarkSessionPendingIceRestart(leg);
+        stopSessionTracks(leg);
+        if (!(leg.isEnded && leg.isEnded())) { try { leg.terminate(); } catch (e) {} }
+    }
+    bridgeCall("onConsultStateChanged", "IDLE", "CLEARED");
 }
 
 function sendDtmf(digit) {
     if (currentSession && typeof currentSession.sendDTMF === 'function') {
         log("Sending DTMF");
         try {
-            currentSession.sendDTMF(digit);
+            currentSession.sendDTMF(String(digit == null ? "" : digit));
         } catch (e) {
-            log("sendDTMF exception: " + e.message);
+            log("sendDTMF exception: " + (e && e.message ? e.message : String(e)));
         }
     }
 }
 
 function toggleMute(mute) {
-    if (currentSession) {
-        if (mute) {
-            currentSession.mute({ audio: true });
-        } else {
-            currentSession.unmute({ audio: true });
+    if (!currentSession) return false;
+    var wantMuted = !!mute;
+    try {
+        if (currentSession.connection) {
+            if (wantMuted && typeof currentSession.mute === 'function') {
+                currentSession.mute({ audio: true });
+            } else if (!wantMuted && typeof currentSession.unmute === 'function') {
+                currentSession.unmute({ audio: true });
+            }
+            // Modern WebKit fallback where getLocalStreams() may be absent: sync sender tracks directly.
+            if (typeof currentSession.connection.getSenders === 'function') {
+                currentSession.connection.getSenders().forEach(function(sender) {
+                    if (sender && sender.track && sender.track.kind === 'audio') {
+                        sender.track.enabled = !wantMuted;
+                    }
+                });
+            }
         }
+        return true;
+    } catch (e) {
+        log("toggleMute exception: " + (e && e.message ? e.message : String(e)));
+        return false;
     }
 }
 
 function toggleHold(hold) {
-    if (currentSession) {
+    if (!currentSession) return false;
+    var session = currentSession;
+    var wantHold = !!hold;
+    clearTimeout(holdRetryTimer);
+    holdRetryTimer = null;
+
+    function attemptHold(tries) {
+        if (currentSession !== session || (session.isEnded && session.isEnded())) return false;
         try {
-            if (hold) {
-                log("Putting call on hold");
-                currentSession.hold({ useUpdate: true });
-            } else {
-                log("Resuming call from hold");
-                currentSession.unhold({ useUpdate: true });
+            log(wantHold ? "Putting call on hold" : "Resuming call from hold");
+            var ok = wantHold
+                ? session.hold({ useUpdate: true })
+                : session.unhold({ useUpdate: true });
+            if (ok === false && tries < 4) {
+                holdRetryTimer = setTimeout(function() {
+                    holdRetryTimer = null;
+                    attemptHold(tries + 1);
+                }, 250);
+                return false;
             }
+            return ok !== false;
         } catch (e) {
-            log("toggleHold exception: " + e.message);
+            log("toggleHold exception: " + (e && e.message ? e.message : String(e)));
+            return false;
         }
     }
+    return attemptHold(0);
 }
 
 // force (native watchdog): REGISTER even when registered. A socket that died
@@ -1031,6 +1887,10 @@ function toggleHold(hold) {
 // registrationFailed reports DISCONNECTED and the app connects again.
 function reRegister(force) {
     log("reRegister requested from native watchdog (force=" + !!force + ")");
+    if (authBlocked && !force) {
+        log("reRegister skipped: auth blocked (401/403); waiting for refreshed credentials");
+        return;
+    }
     if (ua) {
         try {
             if (ua.isConnected && ua.isConnected()) {
@@ -1041,11 +1901,18 @@ function reRegister(force) {
                     log("ua is already registered and connected; keeping alive");
                 }
             } else {
-                log("ua is not connected, triggering ua.start()");
-                ua.start();
+                // In JsSIP 3.1.2, ua.start() is a no-op if _status === STATUS_READY (2) while auto-recovery waits;
+                // force reconnect via _transport.connect() when watchdog explicitly forces recovery.
+                if (force && ua._transport && typeof ua._transport.connect === 'function') {
+                    log("ua disconnected in recovery, triggering transport.connect()");
+                    ua._transport.connect();
+                } else {
+                    log("ua is not connected, triggering ua.start()");
+                    ua.start();
+                }
             }
         } catch (e) {
-            log("Error in ua.register(): " + e.message);
+            log("Error in reRegister(): " + (e && e.message ? e.message : String(e)));
         }
     } else {
         log("reRegister: ua is null");
@@ -1056,28 +1923,29 @@ function checkEngineStatus() {
     var isReg = !!(ua && ua.isRegistered && ua.isRegistered());
     var isConn = !!(ua && ua.isConnected && ua.isConnected());
     log("checkEngineStatus: isRegistered=" + isReg + ", isConnected=" + isConn);
-    if (window.AndroidBridge && window.AndroidBridge.onStatusQueryResponse) {
-        window.AndroidBridge.onStatusQueryResponse(isReg, isConn);
-    }
+    bridgeCall("onStatusQueryResponse", isReg, isConn);
     return isReg;
 }
 
-// Mobile NAT keepalive every 30 seconds
-setInterval(function() {
-    try {
-        if (ua && ua.isConnected && ua.isConnected()) {
-            if (!ua.isRegistered || !ua.isRegistered()) {
-                log("Periodic Keepalive: ua connected but not registered, calling ua.register()");
-                ua.register();
-            }
-        }
-    } catch (e) {}
-}, 30000);
-
 function destroyUA() {
     outgoingCallToken++;
+    answerToken++;
+    answeringSession = null;
+    stopKeepaliveTimer();
+    clearIceRetryTimers();
+    clearTimeout(holdRetryTimer);
+    holdRetryTimer = null;
+    pendingIceRestart = null;
+    if (consult) {
+        consultClear();
+    }
     cleanupMedia();
     currentConfigKey = "";
+    currentCredentialSig = "";
+    globalIceServers = [];
+    globalTurnExpiryMs = 0;
+    authBlocked = false;
+    uaState = "IDLE";
     currentSession = null;
     if (ua) {
         var oldUa = ua;

@@ -160,9 +160,31 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
     internal val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { permissions ->
-        val recordAudioGranted = permissions[Manifest.permission.RECORD_AUDIO] ?: false
-        if (!recordAudioGranted) {
-            Toast.makeText(this, getString(R.string.err_mic_permission_call), Toast.LENGTH_LONG).show()
+        if (permissions.containsKey(Manifest.permission.RECORD_AUDIO)) {
+            val recordAudioGranted = permissions[Manifest.permission.RECORD_AUDIO] ?: false
+            if (!recordAudioGranted) {
+                Toast.makeText(this, getString(R.string.err_mic_permission_call), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    internal val requestContactsPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            loadDeviceContacts()
+        } else if (!shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS)) {
+            // Permanently denied: guide user cleanly to app settings.
+            val settingsIntent = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = android.net.Uri.fromParts("package", packageName, null)
+            }
+            AlertDialog.Builder(this)
+                .setMessage(getString(R.string.btn_open_settings))
+                .setPositiveButton(getString(R.string.btn_open_settings)) { _, _ ->
+                    runCatching { startActivity(settingsIntent) }
+                }
+                .setNegativeButton(getString(R.string.btn_cancel), null)
+                .show()
         }
     }
 
@@ -668,8 +690,9 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
     }
 
     override fun onTyping(conversationId: Int, fromName: String, isTyping: Boolean) {
-        if (isChatRoomOpen() && conversationId == currentChatConvId) {
+        if (conversationId == currentChatConvId) {
             runOnUiThread {
+                if (!isChatRoomOpen()) return@runOnUiThread
                 if (isTyping) {
                     binding.tvChatTyping.visibility = View.VISIBLE
                     binding.tvChatTyping.text = getString(R.string.typing_name, fromName)

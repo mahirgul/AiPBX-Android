@@ -36,8 +36,11 @@ class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
         val pushConfig = prefs.pushConfig ?: return
         if (!pushConfig.enabled || pushConfig.provider != "fcm") return
         val sender = remoteMessage.from
-        if (!pushConfig.fcmSenderId.isNullOrBlank() && sender != null && sender.all(Char::isDigit)
-            && sender != pushConfig.fcmSenderId) return
+        if (!pushConfig.fcmSenderId.isNullOrBlank() && sender != pushConfig.fcmSenderId) {
+            Log.w(TAG, "Ignoring FCM push from unexpected sender")
+            return
+        }
+        PbxForegroundService.ensureNotificationChannels(this)
         val data = remoteMessage.data
         val action = data["action"] ?: "incoming_call"
         DiagnosticLogStore.i(TAG, "FCM received: action=$action")
@@ -46,8 +49,15 @@ class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
             "incoming_call" -> {
                 DiagnosticLogStore.i(TAG, "Waking up PbxForegroundService for incoming_call push")
 
-                // Ensure foreground service is running and reconnects SIP to receive the incoming INVITE
-                PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_FCM_WAKE)
+                // Ensure foreground service is running and reconnects SIP to receive the incoming INVITE;
+                // if Android blocks background FGS start, show a high-priority fallback notification.
+                val started = PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_FCM_WAKE)
+                if (!started) {
+                    showFallbackIncomingCallNotification(
+                        callerName = data["caller_name"]?.takeIf { it.isNotBlank() } ?: data["caller_id"].orEmpty(),
+                        callerNumber = data["caller_id"].orEmpty()
+                    )
+                }
             }
             "voicemail" -> {
                 VoicemailNotifications.show(
@@ -139,6 +149,29 @@ class AiPbxFirebaseMessagingService : FirebaseMessagingService() {
             callId = callId,
             callVideo = callVideo
         )
+    }
+
+    private fun showFallbackIncomingCallNotification(callerName: String, callerNumber: String) {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        val openIntent = Intent(this, com.mhrgl.aipbx.ui.DialerActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        val pi = android.app.PendingIntent.getActivity(
+            this, 9998, openIntent,
+            android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        )
+        val label = callerName.ifBlank { callerNumber.ifBlank { getString(R.string.app_name) } }
+        val notif = NotificationCompat.Builder(this, PbxForegroundService.CHANNEL_ID_CALLS)
+            .setContentTitle(getString(R.string.notif_call_incoming_title))
+            .setContentText(getString(R.string.notif_call_incoming_desc, label))
+            .setSmallIcon(R.drawable.ic_stat_aipbx)
+            .setColor(0xFF0284C7.toInt())
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentIntent(pi)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(PbxForegroundService.NOTIFICATION_ID_CALL, notif)
     }
 
     private fun showTestNotification(title: String, body: String) {

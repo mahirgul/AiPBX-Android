@@ -59,17 +59,26 @@ abstract class BaseActivity : AppCompatActivity() {
      * If [consumeIme] is true, also handles the software keyboard (IME) insets.
      */
     protected fun applyEdgeToEdgeInsets(targetView: View, consumeIme: Boolean = false) {
+        val baseLeft = targetView.paddingLeft
+        val baseTop = targetView.paddingTop
+        val baseRight = targetView.paddingRight
+        val baseBottom = targetView.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(targetView) { view, insets ->
             val systemBars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            val bottomPadding = if (consumeIme) {
+            val bottomInset = if (consumeIme) {
                 val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
                 maxOf(systemBars.bottom, ime.bottom)
             } else {
                 systemBars.bottom
             }
-            view.setPadding(systemBars.left, systemBars.top, systemBars.right, bottomPadding)
+            view.setPadding(
+                baseLeft + systemBars.left,
+                baseTop + systemBars.top,
+                baseRight + systemBars.right,
+                baseBottom + bottomInset
+            )
             insets
         }
     }

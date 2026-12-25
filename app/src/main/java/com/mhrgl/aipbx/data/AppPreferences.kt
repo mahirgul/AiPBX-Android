@@ -303,14 +303,13 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         get() = prefs.getString(KEY_BRAND_COLOR, "") ?: ""
         set(value) = prefs.edit().putString(KEY_BRAND_COLOR, value).apply()
 
-    /** App language code (see L10n); English unless the user picks another. Kept on logout. */
+    /** App language code (see L10n); English unless the user picks another. Kept in plain prefs to avoid Keystore IPC at startup. */
     var appLanguage: String
-        get() = prefs.getString(KEY_APP_LANGUAGE, null)
-            ?: appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_APP_LANGUAGE, "en")
-            ?: "en"
+        get() = appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_APP_LANGUAGE, "en") ?: "en"
         set(value) {
-            prefs.edit().putString(KEY_APP_LANGUAGE, value).apply()
-            appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).edit().putString(KEY_APP_LANGUAGE, value).apply()
+            appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putString(KEY_APP_LANGUAGE, value).apply()
         }
 
     /** When the "app was put to sleep" warning was last shown (at most once a week). */
@@ -334,15 +333,6 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         set(value) {
             prefs.edit().putBoolean(KEY_FULL_SCREEN_PROMPT_SHOWN, value).apply()
             appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_FULL_SCREEN_PROMPT_SHOWN, value).apply()
-        }
-
-    /** Persistent flag recording that the user has allowed/configured full-screen incoming calls. */
-    var fullScreenUserAllowed: Boolean
-        get() = prefs.getBoolean(KEY_FULL_SCREEN_USER_ALLOWED, false) ||
-            appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_FULL_SCREEN_USER_ALLOWED, false)
-        set(value) {
-            prefs.edit().putBoolean(KEY_FULL_SCREEN_USER_ALLOWED, value).apply()
-            appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(KEY_FULL_SCREEN_USER_ALLOWED, value).apply()
         }
 
     var hasSleepingWarning: Boolean
@@ -517,7 +507,6 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         private const val KEY_BATTERY_PROMPT_SHOWN = "battery_prompt_shown"
         private const val KEY_SLEEPING_WARNING_SHOWN_AT = "sleeping_warning_shown_at"
         private const val KEY_FULL_SCREEN_PROMPT_SHOWN = "full_screen_prompt_shown"
-        private const val KEY_FULL_SCREEN_USER_ALLOWED = "full_screen_user_allowed"
         private const val KEY_LAST_RESURRECTION_TS = "last_resurrection_ts"
         private const val KEY_DEVICE_UUID = "device_uuid"
         private const val KEY_LAST_TOKEN_REFRESH_TIME = "last_token_refresh_time"
@@ -614,7 +603,7 @@ class AppPreferences(context: Context) : SessionRefreshStore {
                             is Float -> editor.putFloat(k, v)
                         }
                     }
-                    editor.commit()
+                    editor.apply()
                     Log.i("AppPreferences", "Successfully restored ${fallbackData.size} items to new EncryptedSharedPreferences after Keystore recovery.")
                 }
 

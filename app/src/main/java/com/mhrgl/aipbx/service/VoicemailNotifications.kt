@@ -20,6 +20,7 @@ object VoicemailNotifications {
 
     /** text: the message as text (summary or transcript), shown under the caller when there is one. */
     fun show(context: Context, caller: String, durationSec: Int, newCount: Int, text: String = "") {
+        PbxForegroundService.ensureNotificationChannels(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val open = PendingIntent.getActivity(
             context, NOTIFICATION_ID,

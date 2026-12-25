@@ -15,6 +15,8 @@ import androidx.lifecycle.lifecycleScope
 import com.mhrgl.aipbx.databinding.ActivityLogViewerBinding
 import com.mhrgl.aipbx.util.AppLogManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -30,13 +32,14 @@ class LogViewerActivity : BaseActivity() {
     private lateinit var binding: ActivityLogViewerBinding
     private var fullLogText: String = ""
     private var logLines: List<String> = emptyList()
+    private var filterJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityLogViewerBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        applyEdgeToEdgeInsets(binding.root, consumeIme = false)
+        applyEdgeToEdgeInsets(binding.root, consumeIme = true)
 
         setupListeners()
         loadLogs()
@@ -83,14 +86,22 @@ class LogViewerActivity : BaseActivity() {
     }
 
     private fun filterLogs(query: String) {
+        filterJob?.cancel()
         val q = query.trim()
-        if (q.isEmpty()) {
-            binding.tvLogText.text = fullLogText
-            binding.tvLogCount.text = getString(R.string.logs_total, logLines.size.toString())
-        } else {
-            val filtered = logLines.filter { it.contains(q, ignoreCase = true) }
-            binding.tvLogText.text = filtered.joinToString("\n")
-            binding.tvLogCount.text = getString(R.string.logs_filtered, filtered.size.toString(), logLines.size.toString())
+        val snapshotLines = logLines
+        val snapshotFull = fullLogText
+        filterJob = lifecycleScope.launch {
+            if (q.isNotEmpty()) delay(180)
+            val (rendered, countText) = withContext(Dispatchers.Default) {
+                if (q.isEmpty()) {
+                    snapshotFull to getString(R.string.logs_total, snapshotLines.size.toString())
+                } else {
+                    val filtered = snapshotLines.filter { it.contains(q, ignoreCase = true) }
+                    filtered.joinToString("\n") to getString(R.string.logs_filtered, filtered.size.toString(), snapshotLines.size.toString())
+                }
+            }
+            binding.tvLogText.text = rendered
+            binding.tvLogCount.text = countText
         }
     }
 

@@ -82,7 +82,7 @@ internal fun DialerActivity.selectContactsSource(useDevice: Boolean) {
         binding.btnContactsDevice.setTextColor(colorWhite)
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissionLauncher.launch(arrayOf(Manifest.permission.READ_CONTACTS))
+            requestContactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
         } else {
             loadDeviceContacts()
         }

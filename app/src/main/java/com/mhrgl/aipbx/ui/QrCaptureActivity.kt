@@ -16,6 +16,8 @@ import com.journeyapps.barcodescanner.DecoratedBarcodeView
  */
 class QrCaptureActivity : BaseActivity() {
 
+    override val darkSystemBars: Boolean = true
+
     private lateinit var capture: CaptureManager
     private lateinit var barcodeScannerView: DecoratedBarcodeView
 

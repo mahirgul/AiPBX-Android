@@ -10,51 +10,60 @@ import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import com.mhrgl.aipbx.data.AppPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class ResurrectionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        val prefs = AppPreferences.getInstance(context)
-        if (!prefs.isLoggedIn || BackgroundModePolicy.shouldUsePushWakeMode(prefs)) {
-            Log.d(TAG, "Logged out or Push-to-Wake active, cancelling resurrection alarms.")
-            cancel(context)
-            return
-        }
+        val appContext = context.applicationContext
+        val action = intent.action
+        val pending = goAsync()
+        scope.launch {
+            try {
+                val prefs = AppPreferences.getInstance(appContext)
+                if (!prefs.isLoggedIn || BackgroundModePolicy.shouldUsePushWakeMode(prefs)) {
+                    Log.d(TAG, "Logged out or Push-to-Wake active, cancelling resurrection alarms.")
+                    cancel(appContext)
+                    return@launch
+                }
 
-        Log.d(TAG, "Resurrection receiver triggered: action=${intent.action}")
+                Log.d(TAG, "Resurrection receiver triggered: action=$action")
 
-        // I-2: self-diagnosis (watchdog / background sleep interval check)
-        val lastTs = prefs.lastResurrectionTimestamp
-        val now = System.currentTimeMillis()
-        if (lastTs > 0L) {
-            val diffMs = now - lastTs
-            // A gap only means "the system put the app to sleep" when the phone was on the
-            // whole time (no restart in between) and the app is still subject to battery
-            // optimisation; an exempt app was warned about restrictions it no longer had.
-            val rebootedSince = SystemClock.elapsedRealtime() < diffMs
-            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            val exempt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm?.isIgnoringBatteryOptimizations(context.packageName) == true
-            if (diffMs > 20 * 60 * 1000L && !rebootedSince && !exempt) {
-                Log.w(TAG, "Gap detected in background execution: ${diffMs / 60000} mins elapsed! System is sleeping app.")
-                prefs.hasSleepingWarning = true
+                // I-2: self-diagnosis (watchdog / background sleep interval check)
+                val lastTs = prefs.lastResurrectionTimestamp
+                val now = System.currentTimeMillis()
+                if (lastTs > 0L) {
+                    val diffMs = now - lastTs
+                    val rebootedSince = SystemClock.elapsedRealtime() < diffMs
+                    val pm = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                    val exempt = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && pm?.isIgnoringBatteryOptimizations(appContext.packageName) == true
+                    if (diffMs > 20 * 60 * 1000L && !rebootedSince && !exempt) {
+                        Log.w(TAG, "Gap detected in background execution: ${diffMs / 60000} mins elapsed! System is sleeping app.")
+                        prefs.hasSleepingWarning = true
+                    }
+                }
+                prefs.lastResurrectionTimestamp = now
+
+                try {
+                    if (!PbxForegroundService.isServiceRunning) {
+                        Log.w(TAG, "PbxForegroundService is not running! Resurrecting service now...")
+                        PbxForegroundService.start(appContext)
+                    } else {
+                        Log.d(TAG, "PbxForegroundService is alive. Triggering watchdog action...")
+                        PbxForegroundService.startWithAction(appContext, PbxForegroundService.ACTION_WATCHDOG)
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to resurrect or trigger watchdog on PbxForegroundService: ${e.message}")
+                }
+
+                schedule(appContext, RESURRECTION_INTERVAL_MS)
+            } finally {
+                pending.finish()
             }
         }
-        prefs.lastResurrectionTimestamp = now
-
-        try {
-            if (!PbxForegroundService.isServiceRunning) {
-                Log.w(TAG, "PbxForegroundService is not running! Resurrecting service now...")
-                PbxForegroundService.start(context)
-            } else {
-                Log.d(TAG, "PbxForegroundService is alive. Triggering watchdog action...")
-                PbxForegroundService.startWithAction(context, PbxForegroundService.ACTION_WATCHDOG)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to resurrect or trigger watchdog on PbxForegroundService: ${e.message}")
-        }
-
-        // Schedule next periodic check
-        schedule(context, RESURRECTION_INTERVAL_MS)
     }
 
     companion object {
@@ -62,6 +71,7 @@ class ResurrectionReceiver : BroadcastReceiver() {
         const val ACTION_RESURRECTION = "com.mhrgl.aipbx.ACTION_RESURRECTION"
         const val REQUEST_CODE_RESURRECTION = 9001
         const val RESURRECTION_INTERVAL_MS = 120_000L // 2 minutes
+        private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
         fun schedule(context: Context, delayMs: Long = RESURRECTION_INTERVAL_MS) {
             val prefs = AppPreferences.getInstance(context)
@@ -80,14 +90,9 @@ class ResurrectionReceiver : BroadcastReceiver() {
             val triggerAtMillis = SystemClock.elapsedRealtime() + delayMs
 
             try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    if (alarmManager.canScheduleExactAlarms()) {
-                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent)
-                    } else {
-                        alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent)
-                    }
-                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent)
+                // Inexact Doze-friendly alarm: complies with Google Play Exact Alarm Policy (no SCHEDULE_EXACT_ALARM).
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent)
                 } else {
                     alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAtMillis, pendingIntent)
                 }

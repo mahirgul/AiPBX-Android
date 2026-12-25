@@ -48,34 +48,58 @@ class SessionRefreshInterceptor(
         return chain.proceed(request.newBuilder().header("Authorization", "Bearer $retryToken").build())
     }
 
-    fun refreshIfCurrent(store: SessionRefreshStore, started: AuthSession): String? = synchronized(refreshLock) {
-        val current = store.sessionSnapshot()
-        when {
-            current == null || !sameLogin(started, current) -> null
-            current.token != started.token -> current.token
-            else -> refresh(store, current)
+    fun refreshIfCurrent(store: SessionRefreshStore, started: AuthSession): String? {
+        var rejectedReason: String? = null
+        var rejectedSession: AuthSession? = null
+        val token = synchronized(refreshLock) {
+            val current = store.sessionSnapshot()
+            when {
+                current == null || !sameLogin(started, current) -> null
+                current.token != started.token -> current.token
+                else -> {
+                    val outcome = refresh(store, current)
+                    if (outcome.rejectedReason != null) {
+                        rejectedSession = current
+                        rejectedReason = outcome.rejectedReason
+                    }
+                    outcome.token
+                }
+            }
         }
+        // Invoke onRejected outside refreshLock so signOut/disk cleanup never stalls other HTTP threads.
+        val rSession = rejectedSession
+        val rReason = rejectedReason
+        if (rSession != null && rReason != null) {
+            onRejected(rSession, rReason)
+        }
+        return token
     }
 
-    private fun refresh(store: SessionRefreshStore, session: AuthSession): String? {
-        val url = session.serverUrl.trimEnd('/') + "/api/mobile/refresh.php"
+    private data class RefreshOutcome(val token: String? = null, val rejectedReason: String? = null)
+
+    private fun refresh(store: SessionRefreshStore, session: AuthSession): RefreshOutcome {
+        val base = session.serverUrl.toHttpUrlOrNull() ?: return RefreshOutcome()
+        val url = base.newBuilder()
+            .encodedPath(base.encodedPath.trimEnd('/') + "/api/mobile/refresh.php")
+            .query(null)
+            .fragment(null)
+            .build()
         val request = Request.Builder().url(url).header("Authorization", "Bearer ${session.token}").build()
         try {
             rawClient.newCall(request).execute().use { response ->
                 if (response.code == 401 || response.code == 403) {
-                    onRejected(session, "HTTP ${response.code} from refresh.php")
-                    return null
+                    return RefreshOutcome(rejectedReason = "HTTP ${response.code} from refresh.php")
                 }
-                if (!response.isSuccessful) return null
+                if (!response.isSuccessful) return RefreshOutcome()
                 val login = gson.fromJson(response.body?.string(), LoginResponse::class.java)
-                if (login == null || !login.success || login.token.isNullOrEmpty()) return null
-                if (store.saveRefresh(session, login)) return login.token
+                if (login == null || !login.success || login.token.isNullOrEmpty()) return RefreshOutcome()
+                if (store.saveRefresh(session, login)) return RefreshOutcome(token = login.token)
                 val current = store.sessionSnapshot()
-                return current?.token?.takeIf { sameLogin(session, current) && it != session.token }
+                return RefreshOutcome(token = current?.token?.takeIf { sameLogin(session, current) && it != session.token })
             }
         } catch (_: Exception) {
             // Keep the original readable 401 if refresh fails or returns malformed JSON.
-            return null
+            return RefreshOutcome()
         }
     }
 

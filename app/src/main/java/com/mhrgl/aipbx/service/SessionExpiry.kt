@@ -60,6 +60,7 @@ object SessionExpiry {
             return
         }
 
+        PbxForegroundService.ensureNotificationChannels(appContext)
         val pi = PendingIntent.getActivity(appContext, NOTIFICATION_ID, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(appContext, PbxForegroundService.CHANNEL_ID_CHAT)
             .setContentTitle(L10n.str(R.string.session_expired_title))
@@ -73,11 +74,16 @@ object SessionExpiry {
         nm.notify(NOTIFICATION_ID, notification)
     }
 
-    /** Clears transient sensitive files from cacheDir and evicts in-memory media caches on sign-out. */
+    /** Clears transient sensitive files from cacheDir/filesDir and evicts in-memory media caches on sign-out. */
     fun clearSensitiveCaches(context: Context) {
-        val cacheDir = context.applicationContext.cacheDir
+        val appCtx = context.applicationContext
+        val cacheDir = appCtx.cacheDir
         for (name in listOf("voicemail.wav", "attachments", "camera", "chat_upload", "logs")) {
             runCatching { File(cacheDir, name).deleteRecursively() }
+        }
+        val filesDir = appCtx.filesDir
+        for (name in listOf("logs", "last_crash.txt", "last_keystore_error.txt")) {
+            runCatching { File(filesDir, name).deleteRecursively() }
         }
         runCatching { SimpleImageLoader.clearCache() }
     }

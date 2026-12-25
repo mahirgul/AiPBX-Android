@@ -47,6 +47,13 @@ class LoginActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         prefs = AppPreferences.getInstance(this)
 
+        // Prevent external apps from launching exported LoginActivity to spoof session-expired banners over an active session.
+        if (prefs.isLoggedIn && intent?.data == null) {
+            startActivity(Intent(this, DialerActivity::class.java))
+            finish()
+            return
+        }
+
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
         com.mhrgl.aipbx.util.DisclaimerPrompt.showIfNeeded(this)
@@ -54,7 +61,7 @@ class LoginActivity : BaseActivity() {
         // Edge-to-edge WindowInsets support
         applyEdgeToEdgeInsets(binding.root, consumeIme = true)
 
-        if (intent.getBooleanExtra(SessionExpiry.EXTRA_SESSION_EXPIRED, false)) {
+        if (!prefs.isLoggedIn && intent.getBooleanExtra(SessionExpiry.EXTRA_SESSION_EXPIRED, false)) {
             showError(L10n.str(R.string.session_expired_text))
         }
 
@@ -149,10 +156,10 @@ class LoginActivity : BaseActivity() {
                 val serverUrl = json.optString("server").trim().trimEnd('/')
                 val qrToken = json.optString("qr_token")
                 if (parseQrServerHost(serverUrl) != null && qrToken.isNotEmpty()) {
-                    // Ask when connecting to a server different from the saved one:
-                    // a random QR must not connect the app to another PBX.
-                    if (serverUrl.equals(prefs.serverUrl.trim().trimEnd('/'), ignoreCase = true)) {
-                        performQrLogin(serverUrl, qrToken)
+                    // Always confirm & sign out previous session if already logged in (even on the same server)
+                    // or when connecting to a different server.
+                    if (!prefs.isLoggedIn && serverUrl.equals(prefs.serverUrl.trim().trimEnd('/'), ignoreCase = true)) {
+                        performQrLogin(serverUrl, qrToken, replaceSession = false)
                     } else {
                         confirmServerThen(serverUrl) { replace -> performQrLogin(serverUrl, qrToken, replace) }
                     }
@@ -202,11 +209,11 @@ class LoginActivity : BaseActivity() {
 
     private fun handleAuthDeepLink(intent: Intent?) {
         val uri = intent?.data ?: return
-        if (uri.scheme != "aipbx") return
+        if (!uri.scheme.equals("aipbx", ignoreCase = true)) return
         // The same link (e.g. after a screen rotation) must not be handled twice.
         intent.data = null
 
-        when (uri.host) {
+        when (uri.host?.lowercase()) {
             // Invitation email / mobile sign-in page: aipbx://login?server=…&token=…
             "login" -> {
                 val serverUrl = uri.getQueryParameter("server")?.trim()?.trimEnd('/') ?: ""
@@ -253,8 +260,14 @@ class LoginActivity : BaseActivity() {
             showError(getString(R.string.err_qr_missing_params))
             return
         }
+        val parsed = runCatching { Uri.parse(serverUrl) }.getOrNull()
+        val displayTarget = buildString {
+            append(host)
+            val p = parsed?.encodedPath?.trimEnd('/').orEmpty()
+            if (p.isNotEmpty()) append(p)
+        }
         val loggedIn = prefs.isLoggedIn
-        val message = StringBuilder(getString(R.string.confirm_server_login, host))
+        val message = StringBuilder(getString(R.string.confirm_server_login, displayTarget))
         if (loggedIn) {
             message.append("\n\n").append(getString(R.string.confirm_server_replace_session, prefs.extension ?: ""))
         }
@@ -273,13 +286,11 @@ class LoginActivity : BaseActivity() {
             .show()
     }
 
-    /** The same steps as "Log out" in DialerActivity (order matters: auth is deleted first so the service does not revive itself). */
+    /** The same steps as "Log out" in DialerActivity (without stopService/start race when replacing account). */
     private fun signOutCurrentSession() {
-        // The old PBX forgets this phone too, or it keeps sending it pushes (it takes the session before clearAuth).
         FcmHelper.unregisterTokenFromServer(this)
         prefs.clearAuth()
         ChatWebSocketManager.instance.disconnect()
-        stopService(Intent(this, PbxForegroundService::class.java))
         SessionExpiry.clearSensitiveCaches(this)
     }
 
@@ -292,8 +303,12 @@ class LoginActivity : BaseActivity() {
         // Request ignore battery optimizations so the app is never killed when screen is off
         BatteryPrompt.askOnce(this)
 
-        // Start Foreground Service
-        PbxForegroundService.start(this)
+        // Start or reload Foreground Service in-place (avoids stopService/start race on account switch)
+        if (PbxForegroundService.isServiceRunning) {
+            PbxForegroundService.startWithAction(this, PbxForegroundService.ACTION_RELOAD_ACCOUNT)
+        } else {
+            PbxForegroundService.start(this)
+        }
 
         // Navigate to Dialer
         startActivity(Intent(this, DialerActivity::class.java))

@@ -49,6 +49,7 @@ object ChatNotifications {
         callId: Long = 0L,
         callVideo: Boolean = false
     ) {
+        PbxForegroundService.ensureNotificationChannels(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
 
         val openIntent = Intent(context, DialerActivity::class.java).apply {
@@ -141,11 +142,12 @@ class ChatReplyReceiver : BroadcastReceiver() {
         val targetName = intent.getStringExtra(ChatKeys.EXTRA_TARGET_NAME)
         val isGroup = intent.getBooleanExtra(ChatKeys.EXTRA_IS_GROUP, false)
 
-        val prefs = AppPreferences.getInstance(context)
-        val token = prefs.token
+        val appContext = context.applicationContext
         val pending = goAsync()
         scope.launch {
             try {
+                val prefs = AppPreferences.getInstance(appContext)
+                val token = prefs.token
                 val result = if (token.isNullOrEmpty()) {
                     Result.failure(Exception(L10n.str(R.string.session_expired_title)))
                 } else {
@@ -155,10 +157,10 @@ class ChatReplyReceiver : BroadcastReceiver() {
                     }
                 }
                 result.onSuccess {
-                    ChatNotifications.show(context, title, body, convId, targetExt, targetName, isGroup, replyText = text)
+                    ChatNotifications.show(appContext, title, body, convId, targetExt, targetName, isGroup, replyText = text)
                 }.onFailure { e ->
                     Log.w(TAG, "Notification reply failed for conversation $convId", e)
-                    ChatNotifications.show(context, title, body, convId, targetExt, targetName, isGroup,
+                    ChatNotifications.show(appContext, title, body, convId, targetExt, targetName, isGroup,
                         replyError = e.message ?: "")
                 }
             } finally {
