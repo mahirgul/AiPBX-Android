@@ -589,6 +589,7 @@ function initUA(wsUrl, sipUsername, password, domain, displayName, turnUrl, turn
         thisUa.on('disconnected', function() {
             if (ua !== thisUa) return;
             log("SIP WebSocket disconnected");
+            endStaleIncomingSession("SIP WebSocket disconnected");
             if (window.AndroidBridge) window.AndroidBridge.onStatusChanged("DISCONNECTED");
         });
 
@@ -747,13 +748,41 @@ function bindSessionEvents(session) {
         log("Call failed: " + (e.cause || ""));
         cleanupMedia(session);
         if (pendingIceRestart === session) pendingIceRestart = null;
-        currentSession = null;
-        if (window.AndroidBridge) window.AndroidBridge.onCallEnded(e.cause || "FAILED");
+        if (currentSession === session) currentSession = null;
+        if (window.AndroidBridge) window.AndroidBridge.onCallEnded(session.aipbxEndCause || e.cause || "FAILED");
     });
 
     session.on('peerconnection', function(data) {
         attachPeerConnectionHandlers(data.peerconnection);
     });
+}
+
+/**
+ * An incoming call that is still ringing belongs to the socket its INVITE came
+ * on. When that socket closes, Asterisk can no longer reach it: its CANCEL (or
+ * BYE) goes to the dead flow and a later answer over the new socket matches no
+ * dialog. Left alone the session rings forever and "answering" it leaves the
+ * call screen on ringing. End it locally so native code stops the ringing and
+ * clears the incoming notification. An answered call is not touched: its media
+ * survives a socket change (ICE restart logic above).
+ */
+function endStaleIncomingSession(reason) {
+    var s = currentSession;
+    if (!s || s.direction !== 'incoming') return;
+    if (typeof s.isEnded === 'function' && s.isEnded()) return;
+    if (typeof s.isInProgress === 'function' && !s.isInProgress()) return;
+    log("Ending unanswered incoming call: " + reason);
+    s.aipbxEndCause = "TRANSPORT_LOST";
+    try {
+        // Fires 'failed' (cause Rejected locally): the handler cleans up and
+        // reports TRANSPORT_LOST to native. Sending the response fails on the
+        // closed socket; that is expected and harmless.
+        s.terminate({ status_code: 480, reason_phrase: 'Temporarily Unavailable' });
+    } catch (e) {
+        cleanupMedia(s);
+        if (currentSession === s) currentSession = null;
+        if (window.AndroidBridge) window.AndroidBridge.onCallEnded("TRANSPORT_LOST");
+    }
 }
 
 function makeCall(target, domain, turnUrl, turnUser, turnPass, video) {
