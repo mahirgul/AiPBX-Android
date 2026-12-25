@@ -1,11 +1,11 @@
 {
   "_comment": "'What's new' text for Google Play (max 500 characters per language). Update it with every new versionName; upload_to_play_console.py uses it only when 'version' matches the app's versionName, otherwise a neutral text.",
-  "version": "1.86.0",
+  "version": "1.86.1",
   "notes": {
-    "en-US": "• Hardened shared WebRTC SIP core: faster ICE/reconnect recovery, duplicate track protection, and cleaner call teardown.\n• Improved background call reliability on Android 12–16 (foreground service & FCM push wake-up), deep link validation, and ANR protection.\n• Refined edge-to-edge system bar insets and updated privacy/security controls.",
-    "tr-TR": "• Güçlendirilmiş ortak WebRTC SIP çekirdeği: daha hızlı ICE/yeniden bağlanma kurtarması, çift ses akışı koruması ve temiz çağrı sonlandırma.\n• Android 12–16'da arka plan çağrı güvenilirliği (foreground service & FCM push uyandırma), derin bağlantı doğrulaması ve ANR koruması iyileştirildi.\n• Uçtan uca (edge-to-edge) ekran kenarlıkları ve güvenlik/gizlilik kontrolleri güncellendi.",
-    "de-DE": "• Gehärteter WebRTC-SIP-Kern: schnellere ICE-/Reconnect-Wiederherstellung, Schutz vor doppelten Audioströmen und sauberer Gesprächsabbau.\n• Verbesserte Zuverlässigkeit für Hintergrundanrufe unter Android 12–16 (Foreground Service & FCM-Push), Deep-Link-Prüfung und ANR-Schutz.\n• Optimierte Edge-to-Edge-Systemleisten sowie aktualisierte Sicherheits- und Datenschutzkontrollen.",
-    "es-ES": "• Núcleo WebRTC SIP reforzado: recuperación ICE/reconexión más rápida, protección contra pistas duplicadas y cierre de llamada más limpio.\n• Mayor fiabilidad en llamadas en segundo plano en Android 12–16 (servicio en primer plano y FCM), validación de enlaces profundos y protección contra ANR.\n• Mejoras en barras edge-to-edge y controles de seguridad y privacidad."
+    "en-US": "• Fixed ghost incoming ringing when the SIP WebSocket briefly drops during network handoff (Wi-Fi / cellular), stopping stale ring alerts cleanly while keeping answered calls alive via ICE restart.\n• Includes all v1.86.0 WebRTC SIP core, Android 12–16 background reliability, and edge-to-edge improvements.",
+    "tr-TR": "• Ağ geçişi (Wi-Fi / mobil) sırasında SIP WebSocket bağlantısı kısa süreli koptuğunda cevaplanmamış gelen çağrının çalmaya devam etmesi sorunu giderildi; aktif çağrılar ICE restart ile korunmaya devam eder.\n• v1.86.0'daki tüm WebRTC SIP çekirdeği, Android 12–16 arka plan güvenilirliği ve edge-to-edge iyileştirmelerini içerir.",
+    "de-DE": "• Behoben: Bei kurzem SIP-WebSocket-Abbruch (WLAN-/Mobilfunkwechsel) während des Klingelns wird ein unbeantworteter eingehender Anruf jetzt sauber beendet; aktive Gespräche bleiben per ICE-Restart erhalten.\n• Enthält alle WebRTC-SIP-Kern-, Android-12–16-Hintergrund- und Edge-to-Edge-Verbesserungen aus v1.86.0.",
+    "es-ES": "• Corregido: al caer brevemente el WebSocket SIP durante un cambio de red (Wi-Fi / móvil), las llamadas entrantes sin contestar dejan de sonar de forma limpia mientras las llamadas activas se mantienen con ICE restart.\n• Incluye todas las mejoras de v1.86.0 en el núcleo WebRTC SIP, segundo plano en Android 12–16 y edge-to-edge."
   },
   "fallback": {
     "en-US": "Bug fixes and improvements.",
