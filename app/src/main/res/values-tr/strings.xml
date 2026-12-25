@@ -475,7 +475,7 @@
     <string name="ext_filter_queue">Kuyruk</string>
     <string name="ext_filter_closed">Kapalı</string>
     <string name="ext_no_threads_title">Harici konuşma yok</string>
-    <string name="ext_no_threads_desc">Bağlı kanallardan (WhatsApp, Telegram, Messenger, SMS) gelen mesajlar burada görünür.</string>
+    <string name="ext_no_threads_desc">Bağlı çok kanallı mesajlaşma sağlayıcılarından gelen mesajlar burada görünür.</string>
     <string name="ext_status_queue">Kuyrukta</string>
     <string name="ext_status_closed">Kapalı</string>
     <string name="ext_action_claim">Üstlen</string>

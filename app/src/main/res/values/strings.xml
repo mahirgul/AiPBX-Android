@@ -477,7 +477,7 @@
     <string name="ext_filter_queue">Queue</string>
     <string name="ext_filter_closed">Closed</string>
     <string name="ext_no_threads_title">No external conversations</string>
-    <string name="ext_no_threads_desc">Messages from connected channels (WhatsApp, Telegram, Messenger, SMS) will appear here.</string>
+    <string name="ext_no_threads_desc">Messages from connected multichannel messaging providers will appear here.</string>
     <string name="ext_status_queue">Queue</string>
     <string name="ext_status_closed">Closed</string>
     <string name="ext_action_claim">Claim</string>
