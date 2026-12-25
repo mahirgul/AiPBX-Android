@@ -38,6 +38,8 @@ import com.mhrgl.aipbx.model.ChatMessage
 import com.mhrgl.aipbx.model.ChatUploadResponse
 import com.mhrgl.aipbx.model.ConnectionStatus
 import com.mhrgl.aipbx.model.ContactItem
+import com.mhrgl.aipbx.model.ExternalChannelInfo
+import com.mhrgl.aipbx.model.ExternalThread
 import com.mhrgl.aipbx.model.parseChatCallMeta
 import com.mhrgl.aipbx.service.BackgroundModePolicy
 import com.mhrgl.aipbx.service.FcmHelper
@@ -131,6 +133,17 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
     internal var currentFilter = "all"
     internal enum class ChatFilter { ALL, DIRECT, GROUP }
     internal var chatFilterMode = ChatFilter.ALL
+
+    // External Inbox (WhatsApp, Telegram, Messenger, SMS) — embedded in Chat tab when configured
+    internal lateinit var externalThreadAdapter: ExternalThreadAdapter
+    internal val externalChannels = mutableListOf<ExternalChannelInfo>()
+    internal val allExternalThreads = mutableListOf<ExternalThread>()
+    internal var isExternalChatScope: Boolean = false
+    internal var externalStatusFilter: String = "all"
+    internal var externalProviderFilter: String = "all"
+    internal var internalTotalUnread: Int = 0
+    internal var externalTotalUnread: Int = 0
+
     internal var isDndEnabled = false
     internal var currentForwardAlways = ""
     internal var currentForwardBusy = ""
@@ -323,6 +336,8 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
                 val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
                 nm?.cancel(10000 + (currentChatConvId % 1000))
                 loadChatRoomMessages()
+            } else if (isExternalChatScope) {
+                loadExternalThreads(silent = false)
             } else {
                 loadConversations()
             }
@@ -462,14 +477,19 @@ class DialerActivity : BaseActivity(), SipEngineListener, ChatEventListener {
         lifecycleScope.launch {
             val res = apiClient.getChatConversations(sUrl, token)
             res.onSuccess { list ->
-                val totalUnread = list.sumOf { it.unreadCount }
-                if (totalUnread > 0) {
-                    binding.tvChatBadge.visibility = View.VISIBLE
-                    binding.tvChatBadge.text = if (totalUnread > 9) "9+" else totalUnread.toString()
-                } else {
-                    binding.tvChatBadge.visibility = View.GONE
-                }
+                internalTotalUnread = list.sumOf { it.unreadCount }
+                refreshCombinedChatBadge()
             }
+        }
+    }
+
+    internal fun refreshCombinedChatBadge() {
+        val totalUnread = internalTotalUnread + externalTotalUnread
+        if (totalUnread > 0) {
+            binding.tvChatBadge.visibility = View.VISIBLE
+            binding.tvChatBadge.text = if (totalUnread > 9) "9+" else totalUnread.toString()
+        } else {
+            binding.tvChatBadge.visibility = View.GONE
         }
     }
 

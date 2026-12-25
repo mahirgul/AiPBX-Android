@@ -139,6 +139,10 @@ internal fun DialerActivity.setupChatTab() {
     }
 
     binding.btnChatCreate.setOnClickListener { anchor ->
+        if (isExternalChatScope) {
+            showNewExternalConversationDialog()
+            return@setOnClickListener
+        }
         val popup = androidx.appcompat.widget.PopupMenu(this, anchor)
         popup.menu.add(0, 1, 0, getString(R.string.menu_direct_chat))
         popup.menu.add(0, 2, 1, getString(R.string.menu_new_group))
@@ -173,8 +177,15 @@ internal fun DialerActivity.setupChatTab() {
     }
 
     binding.etChatSearch.doAfterTextChanged { text ->
-        filterConversations(text?.toString() ?: "")
+        val q = text?.toString() ?: ""
+        if (isExternalChatScope) {
+            filterExternalThreads(q)
+        } else {
+            filterConversations(q)
+        }
     }
+
+    setupExternalChatTab()
 }
 
 internal fun DialerActivity.setChatFilter(filter: DialerActivity.ChatFilter) {
@@ -200,6 +211,11 @@ internal fun DialerActivity.loadConversations() {
     val sUrl = prefs.serverUrl
     if (sUrl.isEmpty()) return
     val token = prefs.token ?: return
+
+    if (externalChannels.isNotEmpty()) {
+        loadExternalThreads(silent = !isExternalChatScope)
+    }
+    if (isExternalChatScope) return
 
     binding.pbChat.visibility = View.VISIBLE
 

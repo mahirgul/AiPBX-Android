@@ -1052,6 +1052,236 @@ class ApiClient(private val prefsProvider: (() -> AppPreferences?)? = null) {
                 Result.failure(e)
             }
         }
+
+    // ================= EXTERNAL INBOX (WhatsApp, Telegram, Messenger, SMS) =================
+
+    suspend fun getExternalInbox(
+        baseUrl: String,
+        token: String,
+        channel: String? = null
+    ): Result<ExternalInboxListResponse> = withContext(Dispatchers.IO) {
+        try {
+            val builder = httpsEndpoint(baseUrl, "/api/mobile/external_inbox.php")
+                .newBuilder()
+                .addQueryParameter("op", "list")
+            if (!channel.isNullOrBlank() && channel != "all") {
+                builder.addQueryParameter("channel", channel)
+            }
+            val request = mobileBearerRequest(builder.build(), token).get().build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val res = safeFromJson<ExternalInboxListResponse>(body)
+                if (response.isSuccessful && res != null && res.success) {
+                    Result.success(res)
+                } else {
+                    Result.failure(Exception(res?.error ?: L10n.str(R.string.api_no_response, response.code)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getExternalThread(
+        baseUrl: String,
+        token: String,
+        channel: String,
+        threadId: String,
+        before: String? = null
+    ): Result<ExternalThreadResponse> = withContext(Dispatchers.IO) {
+        try {
+            val builder = httpsEndpoint(baseUrl, "/api/mobile/external_inbox.php")
+                .newBuilder()
+                .addQueryParameter("op", "thread")
+                .addQueryParameter("channel", channel)
+                .addQueryParameter("thread_id", threadId)
+            if (!before.isNullOrBlank()) {
+                builder.addQueryParameter("before", before)
+            }
+            val request = mobileBearerRequest(builder.build(), token).get().build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val res = safeFromJson<ExternalThreadResponse>(body)
+                if (response.isSuccessful && res != null && res.success) {
+                    Result.success(res)
+                } else {
+                    Result.failure(Exception(res?.error ?: L10n.str(R.string.api_no_response, response.code)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun getExternalTemplates(
+        baseUrl: String,
+        token: String,
+        channel: String,
+        accountId: String
+    ): Result<ExternalTemplatesResponse> = withContext(Dispatchers.IO) {
+        try {
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/external_inbox.php")
+                .newBuilder()
+                .addQueryParameter("op", "templates")
+                .addQueryParameter("channel", channel)
+                .addQueryParameter("account_id", accountId)
+                .build()
+            val request = mobileBearerRequest(endpoint, token).get().build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val res = safeFromJson<ExternalTemplatesResponse>(body)
+                if (response.isSuccessful && res != null && res.success) {
+                    Result.success(res)
+                } else {
+                    Result.failure(Exception(res?.error ?: L10n.str(R.string.api_no_response, response.code)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun downloadExternalAttachment(
+        baseUrl: String,
+        token: String,
+        channel: String,
+        mediaId: String,
+        maxBytes: Int = 12 * 1024 * 1024
+    ): Result<ExternalAttachmentData> = withContext(Dispatchers.IO) {
+        try {
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/external_inbox.php")
+                .newBuilder()
+                .addQueryParameter("op", "attachment")
+                .addQueryParameter("channel", channel)
+                .addQueryParameter("media_id", mediaId)
+                .build()
+            val request = mobileBearerRequest(endpoint, token).get().build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body
+                if (!response.isSuccessful || body == null) {
+                    val errText = body?.string() ?: ""
+                    val errJson = safeFromJson<ExternalActionResponse>(errText)
+                    return@withContext Result.failure(Exception(errJson?.error ?: L10n.str(R.string.api_no_response, response.code)))
+                }
+                if (body.contentLength() > maxBytes) {
+                    return@withContext Result.failure(Exception(L10n.str(R.string.ext_attachment_too_large)))
+                }
+                val bytes = body.byteStream().readNBytesCompat(maxBytes + 1)
+                if (bytes.size > maxBytes) {
+                    return@withContext Result.failure(Exception(L10n.str(R.string.ext_attachment_too_large)))
+                }
+                val mime = response.header("Content-Type")?.substringBefore(';')?.trim()?.ifEmpty { "application/octet-stream" }
+                    ?: "application/octet-stream"
+                val disp = response.header("Content-Disposition") ?: ""
+                val fname = Regex("filename=\"?([^\";]+)\"?").find(disp)?.groupValues?.getOrNull(1)?.trim()
+                    ?.ifEmpty { "attachment" } ?: "attachment"
+                Result.success(ExternalAttachmentData(bytes, mime, fname))
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun sendExternalMessage(
+        baseUrl: String,
+        token: String,
+        channel: String,
+        threadId: String,
+        requestId: String,
+        text: String,
+        accountId: String? = null,
+        peer: String? = null,
+        template: String? = null,
+        language: String? = null,
+        variables: List<String> = emptyList(),
+        attachmentFile: File? = null,
+        attachmentMime: String? = null
+    ): Result<ExternalActionResponse> = withContext(Dispatchers.IO) {
+        try {
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/external_inbox.php")
+            val request = if (attachmentFile != null) {
+                val mp = MultipartBody.Builder().setType(MultipartBody.FORM)
+                    .addFormDataPart("op", "send")
+                    .addFormDataPart("channel", channel)
+                    .addFormDataPart("thread_id", threadId)
+                    .addFormDataPart("request_id", requestId)
+                    .addFormDataPart("text", text)
+                if (!accountId.isNullOrBlank()) mp.addFormDataPart("account_id", accountId)
+                if (!peer.isNullOrBlank()) mp.addFormDataPart("peer", peer)
+                mp.addFormDataPart(
+                    "attachment",
+                    attachmentFile.name,
+                    attachmentFile.asRequestBody((attachmentMime ?: "application/octet-stream").toMediaTypeOrNull())
+                )
+                mobileBearerRequest(endpoint, token).post(mp.build()).build()
+            } else {
+                val json = JSONObject().apply {
+                    put("op", "send")
+                    put("channel", channel)
+                    put("thread_id", threadId)
+                    put("request_id", requestId)
+                    put("text", text)
+                    if (!accountId.isNullOrBlank()) put("account_id", accountId)
+                    if (!peer.isNullOrBlank()) put("peer", peer)
+                    if (!template.isNullOrBlank()) {
+                        put("template", template)
+                        put("language", language ?: "")
+                        put("consent", "1")
+                        if (variables.isNotEmpty()) put("variables", JSONArray(variables))
+                    }
+                }
+                mobileBearerRequest(endpoint, token).post(json.toString().toRequestBody(jsonMediaType)).build()
+            }
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val res = safeFromJson<ExternalActionResponse>(body)
+                if (response.isSuccessful && res != null && res.success) {
+                    Result.success(res)
+                } else {
+                    Result.failure(Exception(res?.error ?: L10n.str(R.string.api_no_response, response.code)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun externalThreadAction(
+        baseUrl: String,
+        token: String,
+        channel: String,
+        threadId: String,
+        action: String,
+        targetUserId: Int = 0,
+        note: String = ""
+    ): Result<ExternalActionResponse> = withContext(Dispatchers.IO) {
+        try {
+            val endpoint = httpsEndpoint(baseUrl, "/api/mobile/external_inbox.php")
+            val json = JSONObject().apply {
+                put("op", "action")
+                put("channel", channel)
+                put("thread_id", threadId)
+                put("action", action)
+                if (targetUserId > 0) put("target", targetUserId)
+                if (note.isNotBlank()) put("note", note)
+            }
+            val request = mobileBearerRequest(endpoint, token)
+                .post(json.toString().toRequestBody(jsonMediaType))
+                .build()
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string() ?: ""
+                val res = safeFromJson<ExternalActionResponse>(body)
+                if (response.isSuccessful && res != null && res.success) {
+                    Result.success(res)
+                } else {
+                    Result.failure(Exception(res?.error ?: L10n.str(R.string.api_no_response, response.code)))
+                }
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }
 
 internal fun mobileSessionTransport(baseClient: OkHttpClient): OkHttpClient =

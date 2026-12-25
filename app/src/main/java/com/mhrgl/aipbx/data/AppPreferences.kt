@@ -47,6 +47,10 @@ class AppPreferences(context: Context) : SessionRefreshStore {
             }
         }
 
+    var userId: Int
+        get() = prefs.getInt(KEY_USER_ID, 0)
+        set(value) = prefs.edit().putInt(KEY_USER_ID, value).apply()
+
     var username: String?
         get() = prefs.getString(KEY_USERNAME, null)
         set(value) = prefs.edit().putString(KEY_USERNAME, value).apply()
@@ -194,6 +198,7 @@ class AppPreferences(context: Context) : SessionRefreshStore {
             if (isEncrypted) {
                 putString(KEY_TOKEN, response.token)
             }
+            putInt(KEY_USER_ID, u.id)
             putString(KEY_USERNAME, u.username)
             putString(KEY_FULL_NAME, u.fullName)
             putString(KEY_EXTENSION, u.extension)
@@ -389,6 +394,7 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         memoryFcmApiKey = null
         prefs.edit().apply {
             remove(KEY_TOKEN)
+            remove(KEY_USER_ID)
             remove(KEY_USERNAME)
             remove(KEY_FULL_NAME)
             remove(KEY_EXTENSION)
@@ -445,7 +451,8 @@ class AppPreferences(context: Context) : SessionRefreshStore {
 
             appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).edit().apply {
                 putString(KEY_SERVER_URL, serverUrl)
-                putString(KEY_USERNAME, u.username)
+                putInt(KEY_USER_ID, u.id)
+            putString(KEY_USERNAME, u.username)
                 putString(KEY_FULL_NAME, u.fullName)
                 putString(KEY_EXTENSION, u.extension)
                 putString(KEY_SIP_USERNAME, finalSipUser)
@@ -486,6 +493,7 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         private const val KEY_BRAND_LOGO_STYLE = "brand_logo_style"
         private const val KEY_BRAND_COLOR = "brand_color"
         private const val KEY_TOKEN = "auth_token"
+        private const val KEY_USER_ID = "user_id"
         private const val KEY_USERNAME = "username"
         private const val KEY_FULL_NAME = "full_name"
         private const val KEY_EXTENSION = "extension"

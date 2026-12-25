@@ -114,6 +114,13 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize" />
 
+        <!-- External Inbox Thread Activity (WhatsApp, Telegram, Messenger, SMS) -->
+        <activity
+            android:name=".ui.ExternalThreadActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- System & Diagnostic Log Viewer Activity -->
         <activity
             android:name=".ui.LogViewerActivity"

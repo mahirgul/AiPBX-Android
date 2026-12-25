@@ -2,6 +2,8 @@ package com.mhrgl.aipbx
 
 import com.google.gson.Gson
 import com.mhrgl.aipbx.model.ChatCallResponse
+import com.mhrgl.aipbx.model.ExternalInboxListResponse
+import com.mhrgl.aipbx.model.ExternalThreadResponse
 import com.mhrgl.aipbx.model.FeaturesResponse
 import com.mhrgl.aipbx.model.parseChatCallMeta
 import org.junit.Assert.assertEquals
@@ -55,6 +57,79 @@ class ChatCallModelTest {
         """.trimIndent()
         val omitted = gson.fromJson(omittedJson, FeaturesResponse::class.java)
         assertFalse(omitted.features!!.chatCalls)
+        assertNull(omitted.features!!.externalChannels)
+    }
+
+    @Test
+    fun externalInboxModels_parseChannelsThreadsAndMessages() {
+        val featuresJson = """
+            {
+                "success": true,
+                "features": {
+                    "extension": "1001",
+                    "dnd_enabled": false,
+                    "external_channels": [
+                        {
+                            "slug": "whatsapp",
+                            "label": "WhatsApp",
+                            "icon": "whatsapp",
+                            "color": "#25D366",
+                            "capabilities": ["attachments", "templates", "claim"],
+                            "accounts": [{"id": "1", "label": "Sales", "address": "+905551234567"}]
+                        }
+                    ]
+                }
+            }
+        """.trimIndent()
+        val fRes = gson.fromJson(featuresJson, FeaturesResponse::class.java)
+        val channels = fRes.features!!.externalChannels!!
+        assertEquals(1, channels.size)
+        assertEquals("whatsapp", channels[0].slug)
+        assertEquals("#25D366", channels[0].color)
+        assertTrue(channels[0].capabilities.contains("templates"))
+
+        val listJson = """
+            {
+                "success": true,
+                "total_unread": 3,
+                "threads": [
+                    {
+                        "channel": "whatsapp",
+                        "channel_label": "WhatsApp",
+                        "channel_icon": "whatsapp",
+                        "channel_color": "#25D366",
+                        "thread_id": "42",
+                        "peer_id": "+905551234567",
+                        "peer_name": "Ali",
+                        "status": "unassigned",
+                        "unread_count": 3,
+                        "window_open": true
+                    }
+                ]
+            }
+        """.trimIndent()
+        val lRes = gson.fromJson(listJson, ExternalInboxListResponse::class.java)
+        assertTrue(lRes.success)
+        assertEquals(3, lRes.totalUnread)
+        assertEquals("42", lRes.threads[0].threadId)
+        assertEquals("unassigned", lRes.threads[0].status)
+
+        val threadJson = """
+            {
+                "success": true,
+                "messages": [
+                    {"id": "9", "direction": "in", "body": "Hello", "has_media": true, "media_id": "9", "filename": "photo.jpg"}
+                ],
+                "events": [
+                    {"id": "2", "event_type": "claimed", "actor": "Mahir"}
+                ]
+            }
+        """.trimIndent()
+        val tRes = gson.fromJson(threadJson, ExternalThreadResponse::class.java)
+        assertTrue(tRes.success)
+        assertEquals(1, tRes.messages.size)
+        assertTrue(tRes.messages[0].hasMedia)
+        assertEquals("claimed", tRes.events[0].eventType)
     }
 
     @Test

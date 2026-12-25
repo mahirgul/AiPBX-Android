@@ -248,6 +248,7 @@ internal fun DialerActivity.syncFeatures() {
             }
             prefs.chatCallsEnabled = f.chatCalls
             applyVideoEnabled()
+            applyExternalChannels(f.externalChannels ?: emptyList())
             if (isChatRoomOpen()) {
                 updateChatRoomHeader()
                 updateChatActiveCallBanner()

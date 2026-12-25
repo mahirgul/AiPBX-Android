@@ -172,7 +172,114 @@ data class FeatureSettings(
     @SerializedName("allowed_phone_mode") val allowedPhoneMode: String? = "both",
     // Server 1.22+: video calls on for the PBX and allowed for this user.
     @SerializedName("video") val video: VideoSettings? = null,
-    @SerializedName("chat_calls") val chatCalls: Boolean = false
+    @SerializedName("chat_calls") val chatCalls: Boolean = false,
+    // Server 1.87+: enabled external inbox plugins (WhatsApp, Telegram, Messenger, SMS) visible to this user.
+    @SerializedName("external_channels") val externalChannels: List<ExternalChannelInfo>? = null
+)
+
+data class ExternalChannelAccount(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("label") val label: String = "",
+    @SerializedName("address") val address: String = ""
+)
+
+data class ExternalChannelInfo(
+    @SerializedName("slug") val slug: String = "",
+    @SerializedName("label") val label: String = "",
+    @SerializedName("icon") val icon: String = "chat",
+    @SerializedName("color") val color: String = "#2563EB",
+    @SerializedName("capabilities") val capabilities: List<String> = emptyList(),
+    @SerializedName("accounts") val accounts: List<ExternalChannelAccount> = emptyList()
+)
+
+data class ExternalAgent(
+    @SerializedName("id") val id: Int = 0,
+    @SerializedName("name") val name: String = ""
+)
+
+data class ExternalThread(
+    @SerializedName("channel") val channel: String = "",
+    @SerializedName("channel_label") val channelLabel: String = "",
+    @SerializedName("channel_icon") val channelIcon: String = "chat",
+    @SerializedName("channel_color") val channelColor: String = "#2563EB",
+    @SerializedName("thread_id") val threadId: String = "",
+    @SerializedName("account_id") val accountId: String = "",
+    @SerializedName("account_label") val accountLabel: String = "",
+    @SerializedName("peer_id") val peerId: String = "",
+    @SerializedName("peer_name") val peerName: String = "",
+    @SerializedName("status") val status: String = "assigned",
+    @SerializedName("assigned_user_id") val assignedUserId: Int? = null,
+    @SerializedName("last_message_at") val lastMessageAt: String = "",
+    @SerializedName("last_preview") val lastPreview: String = "",
+    @SerializedName("unread_count") val unreadCount: Int = 0,
+    @SerializedName("window_open") val windowOpen: Boolean = true,
+    @SerializedName("agents") val agents: List<ExternalAgent> = emptyList()
+)
+
+data class ExternalMessage(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("direction") val direction: String = "in",
+    @SerializedName("sender") val sender: String = "",
+    @SerializedName("msg_type") val msgType: String = "text",
+    @SerializedName("body") val body: String = "",
+    @SerializedName("filename") val filename: String = "",
+    @SerializedName("has_media") val hasMedia: Boolean = false,
+    @SerializedName("media_id") val mediaId: String = "",
+    @SerializedName("status") val status: String = "sent",
+    @SerializedName("error_detail") val errorDetail: String = "",
+    @SerializedName("created_at") val createdAt: String = ""
+)
+
+data class ExternalEvent(
+    @SerializedName("id") val id: String = "",
+    @SerializedName("event_type") val eventType: String = "",
+    @SerializedName("actor") val actor: String = "",
+    @SerializedName("target") val target: String = "",
+    @SerializedName("note") val note: String = "",
+    @SerializedName("created_at") val createdAt: String = ""
+)
+
+data class ExternalTemplate(
+    @SerializedName("name") val name: String = "",
+    @SerializedName("language") val language: String = "",
+    @SerializedName("header") val header: String = "",
+    @SerializedName("body") val body: String = ""
+)
+
+data class ExternalInboxListResponse(
+    @SerializedName("success") val success: Boolean = false,
+    @SerializedName("error") val error: String? = null,
+    @SerializedName("channels") val channels: List<ExternalChannelInfo> = emptyList(),
+    @SerializedName("threads") val threads: List<ExternalThread> = emptyList(),
+    @SerializedName("total_unread") val totalUnread: Int = 0
+)
+
+data class ExternalThreadResponse(
+    @SerializedName("success") val success: Boolean = false,
+    @SerializedName("error") val error: String? = null,
+    @SerializedName("channel") val channel: ExternalChannelInfo? = null,
+    @SerializedName("thread") val thread: ExternalThread? = null,
+    @SerializedName("messages") val messages: List<ExternalMessage> = emptyList(),
+    @SerializedName("events") val events: List<ExternalEvent> = emptyList()
+)
+
+data class ExternalTemplatesResponse(
+    @SerializedName("success") val success: Boolean = false,
+    @SerializedName("error") val error: String? = null,
+    @SerializedName("templates") val templates: List<ExternalTemplate> = emptyList()
+)
+
+data class ExternalActionResponse(
+    @SerializedName("success") val success: Boolean = false,
+    @SerializedName("error") val error: String? = null,
+    @SerializedName("thread_id") val threadId: String? = null,
+    @SerializedName("unconfirmed") val unconfirmed: Boolean = false
+)
+
+data class ExternalAttachmentData(
+    val bytes: ByteArray,
+    val mime: String,
+    val filename: String
 )
 
 data class VideoSettings(

@@ -63,6 +63,20 @@ object ImageViewerDialog {
         }
     }
 
+    fun showBitmap(context: Context, bitmap: android.graphics.Bitmap) {
+        val dialog = Dialog(context, R.style.Theme_AiPbxPhone_FullScreen)
+        dialog.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        val root = FrameLayout(context).apply { setBackgroundColor(Color.BLACK) }
+
+        val image = ZoomImageView(context) { dialog.dismiss() }
+        image.setImageBitmap(bitmap)
+        root.addView(image, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        dialog.setContentView(root)
+        dialog.show()
+        image.post { image.resetZoom() }
+    }
+
     @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
     private class ZoomImageView(context: Context, private val onDismiss: () -> Unit) : androidx.appcompat.widget.AppCompatImageView(context) {
 
