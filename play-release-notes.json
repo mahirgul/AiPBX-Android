@@ -1,0 +1,14 @@
+{
+  "_comment": "'What's new' text for Google Play (max 500 characters per language). Update it with every new versionName; upload_to_play_console.py uses it only when 'version' matches the app's versionName, otherwise a neutral text.",
+  "version": "1.86.2",
+  "notes": {
+    "en-US": "• Added a Video Call button next to the Call button on the dialpad when video calling is enabled on your PBX.\n• Added unified multichannel messaging inside the Chat tab (All / Direct / Groups / External) with color-coded channel badges and agent queue actions when external messaging plugins are enabled on your PBX.",
+    "tr-TR": "• Santralde görüntülü arama açıkken tuş takımında arama tuşunun yanına doğrudan görüntülü arama tuşu eklendi.\n• Sohbet sekmesine harici çok kanallı mesajlaşma desteği (Tümü / Direkt / Gruplar / Harici, renkli kanal rozetleri ve ajan kuyruk işlemleri) eklendi; santralde harici kanal tanımlı değilse arayüz sade kalır.",
+    "de-DE": "• Videoanruf-Taste neben der Anruftaste auf dem Ziffernblock hinzugefügt (sofern Videoanrufe auf Ihrer PBX aktiv sind).\n• Einheitliches Multichannel-Messaging im Chat-Tab (Alle / Direkt / Gruppen / Extern) mit farbigen Kanal-Badges und Agenten-Warteschlangen-Aktionen, wenn externe Kanäle auf Ihrer PBX aktiv sind.",
+    "es-ES": "• Añadido botón de videollamada junto al botón de llamada en el teclado cuando las videollamadas están habilitadas en la PBX.\n• Mensajería multicanal unificada en la pestaña Chat (Todos / Directos / Grupos / Externos) con insignias de canal y acciones de cola cuando hay canales externos activos en la PBX."
+  },
+  "fallback": {
+    "en-US": "Bug fixes and improvements.",
+    "tr-TR": "Hata düzeltmeleri ve iyileştirmeler."
+  }
+}
