@@ -401,48 +401,12 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         memoryTurnPass = null
         memoryFcmApiKey = null
         prefs.edit().apply {
-            remove(KEY_TOKEN)
-            remove(KEY_USER_ID)
-            remove(KEY_USER_ROLE)
-            remove(KEY_USERNAME)
-            remove(KEY_FULL_NAME)
-            remove(KEY_EXTENSION)
-            remove(KEY_SIP_USERNAME)
-            remove(KEY_SIP_PASSWORD)
-            remove(KEY_WS_URL)
-            remove(KEY_DOMAIN)
-            remove(KEY_TURN_USER)
-            remove(KEY_TURN_PASS)
-            remove(KEY_TURN_URL)
-            remove(KEY_VIDEO_RES)
-            remove(KEY_FCM_TOKEN)
-            remove(KEY_PUSH_PROVIDER)
-            remove(KEY_FCM_PROJECT_ID)
-            remove(KEY_FCM_APP_ID)
-            remove(KEY_FCM_API_KEY)
-            remove(KEY_FCM_SENDER_ID)
+            AUTH_KEYS.forEach { remove(it) }
             apply()
         }
         try {
             appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE).edit().apply {
-                remove(KEY_TOKEN)
-                remove(KEY_USERNAME)
-                remove(KEY_FULL_NAME)
-                remove(KEY_EXTENSION)
-                remove(KEY_SIP_USERNAME)
-                remove(KEY_SIP_PASSWORD)
-                remove(KEY_WS_URL)
-                remove(KEY_DOMAIN)
-                remove(KEY_TURN_USER)
-                remove(KEY_TURN_PASS)
-                remove(KEY_TURN_URL)
-                remove(KEY_VIDEO_RES)
-                remove(KEY_FCM_TOKEN)
-                remove(KEY_PUSH_PROVIDER)
-                remove(KEY_FCM_PROJECT_ID)
-                remove(KEY_FCM_APP_ID)
-                remove(KEY_FCM_API_KEY)
-                remove(KEY_FCM_SENDER_ID)
+                AUTH_KEYS.forEach { remove(it) }
                 apply()
             }
             appContext.getSharedPreferences(OLD_PREFS_NAME, Context.MODE_PRIVATE).edit().clear().apply()
@@ -538,6 +502,32 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         private const val OLD_PREFS_NAME = "ai_pbx_prefs"
         private const val SECURE_PREFS_NAME = "ai_pbx_secure_prefs"
         private const val FALLBACK_PREFS_NAME = "ai_pbx_fallback_prefs"
+
+        private val AUTH_KEYS = listOf(
+            KEY_TOKEN,
+            KEY_USER_ID,
+            KEY_USER_ROLE,
+            KEY_USERNAME,
+            KEY_FULL_NAME,
+            KEY_EXTENSION,
+            KEY_SIP_USERNAME,
+            KEY_SIP_PASSWORD,
+            KEY_WS_URL,
+            KEY_DOMAIN,
+            KEY_TURN_USER,
+            KEY_TURN_PASS,
+            KEY_TURN_URL,
+            KEY_VIDEO_RES,
+            KEY_VIDEO_FPS,
+            KEY_CHAT_CALLS_ENABLED,
+            KEY_LAST_TOKEN_REFRESH_TIME,
+            KEY_FCM_TOKEN,
+            KEY_PUSH_PROVIDER,
+            KEY_FCM_PROJECT_ID,
+            KEY_FCM_APP_ID,
+            KEY_FCM_API_KEY,
+            KEY_FCM_SENDER_ID
+        )
 
         @Volatile
         private var instance: AppPreferences? = null

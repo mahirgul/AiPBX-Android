@@ -878,8 +878,12 @@ class ExternalThreadActivity : BaseActivity() {
                 }
                 val file = withContext(Dispatchers.IO) {
                     val dir = File(cacheDir, "ext_media").apply { mkdirs() }
-                    val safeName = att.filename.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "attachment" }
-                    File(dir, safeName).apply { writeBytes(att.bytes) }
+                    val safeId = msg.id.replace(Regex("[^A-Za-z0-9_-]"), "_").ifBlank { "msg" }
+                    val safeName = att.filename
+                        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+                        .trimStart('.')
+                        .ifBlank { "attachment" }
+                    File(dir, "${safeId}_${safeName}").apply { writeBytes(att.bytes) }
                 }
                 val uri = FileProvider.getUriForFile(
                     this@ExternalThreadActivity,

@@ -204,7 +204,8 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="8dp"
-        android:paddingVertical="6dp">
+        android:paddingVertical="6dp"
+        android:visibility="gone">
 
         <ImageButton
             android:id="@+id/btnExtAttach"

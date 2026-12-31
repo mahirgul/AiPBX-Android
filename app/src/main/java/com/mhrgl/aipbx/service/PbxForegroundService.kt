@@ -467,6 +467,8 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
             }
             ACTION_FCM_WAKE -> {
                 DiagnosticLogStore.i(TAG, "onStartCommand: ACTION_FCM_WAKE received (holding wake window for ${BackgroundModePolicy.FCM_WAKE_HOLD_MS / 1000}s)")
+                stoppingForPushSleep = false
+                runCatching { wakeLock?.acquire(WAKE_LOCK_WINDOW_MS) }
                 fcmWakeUntilMs = SystemClock.elapsedRealtime() + BackgroundModePolicy.FCM_WAKE_HOLD_MS
                 sleepHandler.removeCallbacks(sleepRunnable)
                 connectSip(forceReconnect = true)
