@@ -27,4 +27,7 @@
     <color name="dialpad_letters">#94A3B8</color>
     <color name="chat_call_banner_bg">#064E3B</color>
     <color name="chat_call_banner_text">#A7F3D0</color>
+    <color name="ext_note_bg">#332711</color>
+    <color name="ext_note_border">#D97706</color>
+    <color name="ext_note_text">#FDE68A</color>
 </resources>

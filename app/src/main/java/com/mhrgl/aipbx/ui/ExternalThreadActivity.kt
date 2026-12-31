@@ -922,10 +922,18 @@ class ExternalThreadActivity : BaseActivity() {
                         "closed" -> getString(R.string.ext_event_closed, e.actor.ifBlank { "Agent" })
                         else -> getString(R.string.ext_event_reopened)
                     }
-                    b.tvExtEvent.text = if (e.note.isNotBlank()) "$base — ${e.note}" else base
+                    b.tvExtEvent.text = base
+                    val noteText = e.note.trim()
+                    if (noteText.isNotEmpty()) {
+                        b.tvExtEventNote.visibility = View.VISIBLE
+                        b.tvExtEventNote.text = noteText
+                    } else {
+                        b.tvExtEventNote.visibility = View.GONE
+                    }
                 }
                 is TimelineItem.Msg -> {
                     b.tvExtEvent.visibility = View.GONE
+                    b.tvExtEventNote.visibility = View.GONE
                     b.llExtMsgRow.visibility = View.VISIBLE
                     val m = entry.msg
                     val isOut = m.direction == "out"

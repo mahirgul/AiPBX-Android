@@ -21,6 +21,23 @@
         android:textSize="11sp"
         android:visibility="gone" />
 
+    <!-- Highlighted Internal Agent Transfer Note -->
+    <TextView
+        android:id="@+id/tvExtEventNote"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginBottom="4dp"
+        android:background="@drawable/bg_ext_event_note"
+        android:drawablePadding="6dp"
+        android:maxWidth="300dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="7dp"
+        android:textColor="@color/ext_note_text"
+        android:textSize="12sp"
+        android:visibility="gone"
+        app:drawableStartCompat="@drawable/ic_ext_note" />
+
     <!-- Message Row -->
     <LinearLayout
         android:id="@+id/llExtMsgRow"
