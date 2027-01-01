@@ -12,9 +12,7 @@
 - **Distribution:** Google Play (CI uploads releases to the production track), or the signed
   APK directly (requires release signing)
 
-A native Android client for an AiPBX server: calls (audio and video) over WebRTC, chat, voicemail,
-call history and the company directory. It talks only to the user's own PBX; push through Firebase
-is optional.
+A native Android client for an AiPBX server: calls (audio and video) over WebRTC, internal & external chat (WhatsApp, Telegram, Messenger, SMS), voicemail, call history and the company directory. It talks only to the user's own PBX; push wake-up (via the stateless AiPBX Push Relay or your own Firebase project) is optional.
 
 ## Screens (`DialerActivity`, five tabs)
 
@@ -27,9 +25,12 @@ is optional.
    extensions (fax lines are not listed) have chat, video call and call buttons, a device contact only
    call. A tap on a row offers the same choices.
 4. **Chat:** direct and group chats over the chat service's WebSocket, photos and files, group
-   management, and group voice/video conference calls (`POST /chat/api/conversations/call`,
+   management, group voice/video conference calls (`POST /chat/api/conversations/call`,
    `call_started`/`call_ended` cards, active-call banner, and dialling `cc<room>` with the built-in
-   SIP/WebRTC engine when `features.php` reports `chat_calls: true`).
+   SIP/WebRTC engine when `features.php` reports `chat_calls: true`), and a unified **External Inbox**
+   (`Internal | External` switcher when WhatsApp, Telegram, Messenger, or SMS plugins are enabled)
+   with inline image/audio playback, live voice-note recording, highlighted internal agent transfer
+   notes, and claim/transfer/resolve workflows.
 5. **PBX:** do-not-disturb, call forwarding, voicemail, the in-app log viewer (`LogViewerActivity`)
    for troubleshooting.
 
@@ -44,12 +45,15 @@ is optional.
   registration. `util/BatteryOptimizationHelper.kt` and `util/BatteryPrompt.kt` show live battery
   exemption status, offer one-tap Android exemption, and provide manufacturer-specific guidance
   (Samsung, Xiaomi/MIUI/HyperOS, Huawei/Honor, Oppo/Realme/OnePlus, Vivo/iQOO, ASUS, Android 14+).
-- **Push (optional):** with Firebase configured on the server (*System → Push*),
+- **Push (optional):** under *System → Push Notifications*, administrators can use the open-source,
+  stateless **AiPBX Push Relay** (`push.aipbx.bid` or a self-hosted
+  [AiPBX-push-relay](https://github.com/mahirgul/AiPBX-push-relay)) for zero-config FCM wake-ups
+  or supply their own Firebase project credentials. When push is enabled,
   `AiPbxFirebaseMessagingService` wakes the app for calls and messages when it is not connected.
   In the **PBX** tab, users with FCM active can switch off **Keep always connected**
   (`service/BackgroundModePolicy.kt`) for a battery-friendly Push-to-Wake mode that hides the
   persistent notification while idle in the background and reconnects via FCM on incoming calls.
-  Without FCM, the foreground service connection stays active (the default).
+  Without push, the foreground service connection stays active (the default).
 
 ## Build
 
