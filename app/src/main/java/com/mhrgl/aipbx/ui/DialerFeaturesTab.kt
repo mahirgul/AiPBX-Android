@@ -386,6 +386,9 @@ private fun DialerActivity.postDeviceRegistration(
         if (isFinishing || isDestroyed) return@launch
         result.onSuccess {
             FcmHelper.markRegistered(session, tokenToSend)
+            // The account may have changed while the request ran; the new server has not confirmed anything yet.
+            if (prefs.sessionSnapshot() == session) prefs.serverFcmToken = tokenToSend
+            PbxForegroundService.onBackgroundModeChanged()
             updateFcmStatusUI()
             if (hasRealFcm) {
                 if (showToast) {

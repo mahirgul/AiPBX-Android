@@ -50,10 +50,10 @@ A native Android client for an AiPBX server: calls (audio and video) over WebRTC
   [AiPBX-push-relay](https://github.com/mahirgul/AiPBX-push-relay)) for zero-config FCM wake-ups
   or supply their own Firebase project credentials. When push is enabled,
   `AiPbxFirebaseMessagingService` wakes the app for calls and messages when it is not connected.
-  In the **PBX** tab, users with FCM active can switch off **Keep always connected**
-  (`service/BackgroundModePolicy.kt`) for a battery-friendly Push-to-Wake mode that hides the
-  persistent notification while idle in the background and reconnects via FCM on incoming calls.
-  Without push, the foreground service connection stays active (the default).
+  Once the server has confirmed the device's FCM token, the app disconnects while idle in the
+  background, hides the persistent notification and reconnects via FCM on incoming calls
+  (`service/BackgroundModePolicy.kt`). Users can switch on **Keep always connected** in the **PBX**
+  tab instead. Without working push, the foreground service connection stays active.
 
 ## Build
 

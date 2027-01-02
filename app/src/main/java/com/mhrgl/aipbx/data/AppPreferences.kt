@@ -245,6 +245,11 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         get() = prefs.getString(KEY_FCM_TOKEN, null)
         set(value) = prefs.edit().putString(KEY_FCM_TOKEN, value).apply()
 
+    /** The FCM token the server last confirmed; a token the server does not have cannot wake the app. */
+    var serverFcmToken: String?
+        get() = prefs.getString(KEY_SERVER_FCM_TOKEN, null)
+        set(value) = prefs.edit().putString(KEY_SERVER_FCM_TOKEN, value).apply()
+
     var pushProvider: String
         get() = prefs.getString(KEY_PUSH_PROVIDER, "none") ?: "none"
         set(value) = prefs.edit().putString(KEY_PUSH_PROVIDER, value).apply()
@@ -357,15 +362,16 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         set(value) = prefs.edit().putBoolean(KEY_SEND_PLUS_PREFIX, value).apply()
 
     /**
-     * True (default): keep PbxForegroundService connected 24/7 (instant ringing, persistent notification).
-     * False: battery-friendly Push-to-Wake mode when FCM is active (hides notification in background).
+     * False (default): battery-friendly Push-to-Wake while the server can wake this device with FCM;
+     * without working push BackgroundModePolicy keeps the service connected anyway.
+     * True: the user chose to keep PbxForegroundService connected 24/7 (persistent notification).
      */
     var stayConnected: Boolean
         get() = if (prefs.contains(KEY_STAY_CONNECTED)) {
-            prefs.getBoolean(KEY_STAY_CONNECTED, true)
+            prefs.getBoolean(KEY_STAY_CONNECTED, false)
         } else {
             appContext.getSharedPreferences(FALLBACK_PREFS_NAME, Context.MODE_PRIVATE)
-                .getBoolean(KEY_STAY_CONNECTED, true)
+                .getBoolean(KEY_STAY_CONNECTED, false)
         }
         set(value) {
             prefs.edit().putBoolean(KEY_STAY_CONNECTED, value).apply()
@@ -480,6 +486,7 @@ class AppPreferences(context: Context) : SessionRefreshStore {
         private const val KEY_TURN_PASS = "turn_pass"
         private const val KEY_TURN_URL = "turn_url"
         private const val KEY_FCM_TOKEN = "fcm_token"
+        private const val KEY_SERVER_FCM_TOKEN = "server_fcm_token"
         private const val KEY_PUSH_PROVIDER = "push_provider"
         private const val KEY_FCM_PROJECT_ID = "fcm_project_id"
         private const val KEY_FCM_APP_ID = "fcm_app_id"
@@ -522,6 +529,7 @@ class AppPreferences(context: Context) : SessionRefreshStore {
             KEY_CHAT_CALLS_ENABLED,
             KEY_LAST_TOKEN_REFRESH_TIME,
             KEY_FCM_TOKEN,
+            KEY_SERVER_FCM_TOKEN,
             KEY_PUSH_PROVIDER,
             KEY_FCM_PROJECT_ID,
             KEY_FCM_APP_ID,

@@ -76,6 +76,15 @@ object FcmHelper {
     }
 
     /**
+     * FCM does not work right now (e.g. Google Play services unavailable), so the app must stay
+     * connected. The cleared cache makes the next working token get confirmed again.
+     */
+    private fun forgetServerConfirmation(prefs: AppPreferences) {
+        prefs.serverFcmToken = null
+        clearRegistrationCache()
+    }
+
+    /**
      * Dynamically initialize Firebase at runtime ONLY if FCM is configured and enabled.
      * If push is disabled or provider is 'none', this function returns immediately
      * without making any connection or initializing Google SDKs.
@@ -92,7 +101,7 @@ object FcmHelper {
         if (config == null || !config.enabled || config.provider != "fcm") {
             FirebaseApp.getApps(context).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }?.delete()
             prefs.fcmToken = null
-            clearRegistrationCache()
+            forgetServerConfirmation(prefs)
             notifyStatusChanged()
             Log.d(TAG, "Push provider is not FCM (provider='${config?.provider}').")
             onTokenResult?.invoke(null)
@@ -158,12 +167,14 @@ object FcmHelper {
                     onTokenResult?.invoke(token)
                 } else {
                     DiagnosticLogStore.w(TAG, "Failed to retrieve FCM registration token", task.exception)
+                    forgetServerConfirmation(prefs)
                     notifyStatusChanged()
                     onTokenResult?.invoke(null)
                 }
             }
         } catch (e: Exception) {
             DiagnosticLogStore.e(TAG, "Error initializing dynamic FirebaseApp", e)
+            forgetServerConfirmation(prefs)
             notifyStatusChanged()
             onTokenResult?.invoke(null)
         }
@@ -225,6 +236,7 @@ object FcmHelper {
                     )
                     res.onSuccess {
                         lastRegisteredKey = key
+                        if (prefs.sessionSnapshot() == session) prefs.serverFcmToken = fcmToken.trim()
                         notifyStatusChanged()
                         Log.i(TAG, "FCM token successfully registered with AI PBX server.")
                     }.onFailure { err ->

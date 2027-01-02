@@ -6,9 +6,10 @@ import com.mhrgl.aipbx.model.CallStatus
 /**
  * Pure policy governing Always-Connected vs. Battery-Friendly (FCM Push-to-Wake) background mode.
  *
- * - Default user preference is [stayConnectedPref] = true (instant ringing, persistent notification).
- * - Battery-friendly Push-to-Wake activates ONLY when the user opts out of [stayConnectedPref]
- *   AND the server has FCM enabled AND this device holds a valid FCM registration token.
+ * - Push-to-Wake is the default: a connection held open in the background dies with Doze and
+ *   manufacturer battery managers, and the PBX keeps calling the dead contact until it expires.
+ * - It activates ONLY when the server has FCM enabled AND has confirmed this device's current
+ *   FCM registration token, and the user did not choose [stayConnectedPref].
  * - If FCM is disabled or unavailable (e.g. non-GMS device), the policy falls back to
  *   Always-Connected automatically so incoming calls are never silently lost.
  */
@@ -23,6 +24,10 @@ object BackgroundModePolicy {
     fun isPushWakeAvailable(fcmConfigured: Boolean, hasValidFcmToken: Boolean): Boolean =
         fcmConfigured && hasValidFcmToken
 
+    /** A token counts only after the server accepted it; until then no push can reach this device. */
+    fun isTokenConfirmed(fcmToken: String?, serverFcmToken: String?): Boolean =
+        FcmHelper.hasValidToken(fcmToken) && fcmToken?.trim() == serverFcmToken?.trim()
+
     fun shouldUsePushWakeMode(
         stayConnectedPref: Boolean,
         fcmConfigured: Boolean,
@@ -32,14 +37,14 @@ object BackgroundModePolicy {
     fun isPushWakeAvailable(prefs: AppPreferences): Boolean =
         isPushWakeAvailable(
             fcmConfigured = FcmHelper.isFcmConfigured(prefs.pushConfig),
-            hasValidFcmToken = FcmHelper.hasValidToken(prefs.fcmToken)
+            hasValidFcmToken = isTokenConfirmed(prefs.fcmToken, prefs.serverFcmToken)
         )
 
     fun shouldUsePushWakeMode(prefs: AppPreferences): Boolean =
         shouldUsePushWakeMode(
             stayConnectedPref = prefs.stayConnected,
             fcmConfigured = FcmHelper.isFcmConfigured(prefs.pushConfig),
-            hasValidFcmToken = FcmHelper.hasValidToken(prefs.fcmToken)
+            hasValidFcmToken = isTokenConfirmed(prefs.fcmToken, prefs.serverFcmToken)
         )
 
     fun shouldAutoStartServiceInBackground(

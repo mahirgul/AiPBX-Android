@@ -19,7 +19,7 @@
 - **Android 15+ Edge-to-Edge:** All Activities extend `BaseActivity` and call `applyEdgeToEdgeInsets(...)`. NEVER call `enableEdgeToEdge()`, `setStatusBarColor`, `setNavigationBarColor`, or `setDecorFitsSystemWindows`.
 - **AudioManager:** Always obtain `AudioManager` from `applicationContext` and use communication-device APIs on API 31+; guard API 31+ constants like `AudioDeviceInfo.TYPE_BLE_HEADSET` with `Build.VERSION.SDK_INT >= Build.VERSION_CODES.S`.
 - **Localization:** Every new string in `values/strings.xml` must be translated across all 24 locale folders (`MissingTranslation: 0`) with identical numbered placeholders (`%1$s`, `%2$d`).
-- **Background / Push Mode:** `stayConnected` defaults to `true`. Battery-friendly FCM Push-to-Wake (`BackgroundModePolicy`) only activates when FCM is enabled on both server and device (`25s` idle sleep, `45s` `ACTION_FCM_WAKE` hold).
+- **Background / Push Mode:** `stayConnected` defaults to `false`. Battery-friendly FCM Push-to-Wake (`BackgroundModePolicy`) activates when FCM is enabled on the server and the server confirmed this device's token; otherwise the service stays connected (`25s` idle sleep, `45s` `ACTION_FCM_WAKE` hold).
 
 ## Build, Test & Audit Commands
 

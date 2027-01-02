@@ -81,7 +81,7 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
     /** elapsedRealtime since when the engine is not registered (0 = registered). */
     private var notRegisteredSinceMs = 0L
 
-    // Push-to-Wake idle sleep management (active only when user opts out of stayConnected AND FCM is ready)
+    // Push-to-Wake idle sleep management (active unless the user chose stayConnected; needs working FCM)
     private var stoppingForPushSleep = false
     private var stoppedByTimeout = false
     private var fcmWakeUntilMs = 0L
@@ -1140,7 +1140,9 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         cancelIncomingCallNotification()
         engine.destroy()
 
-        wakeLock?.let { if (it.isHeld) it.release() }
+        // engine.destroy() closes the SIP socket asynchronously. If the CPU slept first, the PBX would
+        // keep the dead contact, ring it and send no push; so let the lock expire just after.
+        runCatching { wakeLock?.acquire(TEARDOWN_WAKE_LOCK_MS) }
         wifiLock?.let { if (it.isHeld) it.release() }
         Log.d(TAG, "PbxForegroundService destroyed")
     }
@@ -1170,6 +1172,8 @@ class PbxForegroundService : Service(), SipEngineListener, ChatEventListener {
         const val CONNECTING_TIMEOUT_MS = 45_000L
         /** A forced REGISTER that has not been answered by then counts as a stuck engine. */
         const val REGISTER_ANSWER_TIMEOUT_MS = 20_000L
+        /** Keeps the CPU awake in onDestroy until the SIP socket is closed. */
+        const val TEARDOWN_WAKE_LOCK_MS = 3_000L
         const val INITIAL_RECONNECT_DELAY_MS = 3000L // exponential backoff initial delay (M28)
         const val MAX_RECONNECT_DELAY_MS = 60_000L // exponential backoff ceiling (1 minute) (M28)
 
