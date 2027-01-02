@@ -17,14 +17,23 @@ class BackgroundModePolicyTest {
     }
 
     @Test
-    fun pushWakeActivatesOnlyWhenUserOptsOutAndFcmIsReady() {
-        // Default stayConnected = true always keeps service alive.
+    fun pushWakeIsUsedUnlessUserStaysConnectedOrFcmIsNotReady() {
+        // The user chose "Keep always connected": the service stays alive.
         assertFalse(BackgroundModePolicy.shouldUsePushWakeMode(stayConnectedPref = true, fcmConfigured = true, hasValidFcmToken = true))
-        // User opted into battery-friendly mode, but FCM is missing -> safe fallback to always-connected.
+        // Default, but FCM is missing -> safe fallback to always-connected.
         assertFalse(BackgroundModePolicy.shouldUsePushWakeMode(stayConnectedPref = false, fcmConfigured = false, hasValidFcmToken = true))
         assertFalse(BackgroundModePolicy.shouldUsePushWakeMode(stayConnectedPref = false, fcmConfigured = true, hasValidFcmToken = false))
-        // User opted into battery-friendly mode AND FCM is ready -> Push-to-Wake active.
+        // Default AND FCM is ready -> Push-to-Wake active.
         assertTrue(BackgroundModePolicy.shouldUsePushWakeMode(stayConnectedPref = false, fcmConfigured = true, hasValidFcmToken = true))
+    }
+
+    @Test
+    fun tokenCountsOnlyAfterTheServerConfirmedIt() {
+        assertFalse(BackgroundModePolicy.isTokenConfirmed(fcmToken = "fcm-aaa", serverFcmToken = null))
+        assertFalse(BackgroundModePolicy.isTokenConfirmed(fcmToken = "fcm-bbb", serverFcmToken = "fcm-aaa"))
+        assertFalse(BackgroundModePolicy.isTokenConfirmed(fcmToken = "", serverFcmToken = ""))
+        assertFalse(BackgroundModePolicy.isTokenConfirmed(fcmToken = null, serverFcmToken = null))
+        assertTrue(BackgroundModePolicy.isTokenConfirmed(fcmToken = "fcm-aaa", serverFcmToken = "fcm-aaa"))
     }
 
     @Test

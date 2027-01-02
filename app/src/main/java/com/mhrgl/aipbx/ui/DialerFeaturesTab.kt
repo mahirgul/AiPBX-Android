@@ -386,6 +386,8 @@ private fun DialerActivity.postDeviceRegistration(
         if (isFinishing || isDestroyed) return@launch
         result.onSuccess {
             FcmHelper.markRegistered(session, tokenToSend)
+            prefs.serverFcmToken = tokenToSend
+            PbxForegroundService.onBackgroundModeChanged()
             updateFcmStatusUI()
             if (hasRealFcm) {
                 if (showToast) {

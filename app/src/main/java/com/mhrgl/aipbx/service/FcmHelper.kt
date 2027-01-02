@@ -92,6 +92,7 @@ object FcmHelper {
         if (config == null || !config.enabled || config.provider != "fcm") {
             FirebaseApp.getApps(context).firstOrNull { it.name == FirebaseApp.DEFAULT_APP_NAME }?.delete()
             prefs.fcmToken = null
+            prefs.serverFcmToken = null
             clearRegistrationCache()
             notifyStatusChanged()
             Log.d(TAG, "Push provider is not FCM (provider='${config?.provider}').")
@@ -225,6 +226,7 @@ object FcmHelper {
                     )
                     res.onSuccess {
                         lastRegisteredKey = key
+                        if (prefs.sessionSnapshot() == session) prefs.serverFcmToken = fcmToken.trim()
                         notifyStatusChanged()
                         Log.i(TAG, "FCM token successfully registered with AI PBX server.")
                     }.onFailure { err ->
