@@ -16,7 +16,12 @@ class BootReceiver : BroadcastReceiver() {
                 try {
                     val prefs = AppPreferences.getInstance(context)
                     if (prefs.isLoggedIn) {
-                        FcmHelper.initIfConfigured(context)
+                        FcmHelper.initIfConfigured(context, onTokenResult = { token ->
+                            // No working FCM after all: the check below may already have relied on it.
+                            if (token == null && prefs.isLoggedIn) {
+                                PbxForegroundService.start(context.applicationContext)
+                            }
+                        })
                         if (BackgroundModePolicy.shouldAutoStartServiceInBackground(
                                 isLoggedIn = true,
                                 pushWakeActive = BackgroundModePolicy.shouldUsePushWakeMode(prefs)
